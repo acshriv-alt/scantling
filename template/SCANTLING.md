@@ -60,6 +60,12 @@ needs them.
 9. **Append-only files** (`AUDIT-LOG.md`, `REJECTED.md`, decision records) are
    never edited in place. Correct with a new entry that references the old
    one. They are archived per release, never rewritten.
+10. **Open-ended asks get an action pack first.** An ask to change a design,
+    share ideas or build a feature is expanded into a pack (role, goal,
+    context, scope, deliverable, done-when) from
+    `scantling/templates/ACTION-PACK.md`, shown, then carried out. Operational
+    asks (push, commit, run the tests) are done as written. `raw:` skips the
+    pack for one message, `pack:` forces it.
 
 ## Feature lifecycle
 
@@ -108,6 +114,7 @@ Gate 2.
 | What broke and why | `scantling/incidents/` |
 | How to run recurring ops | `scantling/runbooks/` |
 | Whether Scantling is still worth it | `sh scantling/tools/ratio.sh` |
+| How to expand an open-ended ask | `scantling/templates/ACTION-PACK.md` |
 
 ## Project specifics
 

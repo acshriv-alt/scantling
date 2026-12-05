@@ -56,6 +56,15 @@ copy_tree() {
 echo "scantling: installing into $TARGET"
 copy_tree "$HERE/template"
 
+# The action-pack router is wired through .claude/settings.json. copy_tree
+# never overwrites, so a repo with its own settings keeps them and needs the
+# hook merged by hand.
+if [ "$SKILLS" = "1" ] && ! grep -q 'pack-route.sh' "$TARGET/.claude/settings.json" 2>/dev/null; then
+  echo "scantling: .claude/settings.json already exists, so the action-pack hook is not wired."
+  echo "scantling: merge this entry into its \"hooks\" object (see SCANTLING_BOOTSTRAP.md section 8):"
+  echo '  "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh \"$CLAUDE_PROJECT_DIR/scantling/tools/pack-route.sh\"" }] }]'
+fi
+
 # Pointer line for agent instruction files. Add to every one that exists;
 # AGENTS.md was created by the template if none existed.
 POINTER="Read SCANTLING.md first. It is the entry point for state, decisions and the push gates."

@@ -39,7 +39,7 @@ BEGIN { path = ""; fence = ""; out = "" }
     if (p ~ /^(scantling\/|SCANTLING.md$|\.claude\/)/) path = p
     next
   }
-  if (path != "" && (t == "```sh" || t == "```markdown" || t == "````markdown" || t == "```")) {
+  if (path != "" && (t == "```sh" || t == "```json" || t == "```markdown" || t == "````markdown" || t == "```")) {
     fence = (substr(t, 1, 4) == "````") ? "````" : "```"
     out = out_root "/" path
     dir = out; sub(/\/[^\/]+$/, "", dir)

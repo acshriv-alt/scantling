@@ -9,7 +9,7 @@ no longer needed.
 Scantling is agent-agnostic. It is plain markdown, plain git hooks, and a small set
 of habits. Optional Claude Code skills are in section 8.
 
-Version: 2.0.0, 2026-09-14. Repository: github.com/acshriv-alt/scantling. The same files exist as a copyable tree under `template/` in that repository.
+Version: 2.1.0, 2026-12-05. Repository: github.com/acshriv-alt/scantling. The same files exist as a copyable tree under `template/` in that repository.
 
 **This project was called Keel through 1.0.0.** It was renamed in 2.0.0
 because "keel" is a common English word already carrying several developer
@@ -144,7 +144,7 @@ implements:
 ## 2. File tree after install
 
 ```
-SCANTLING.md                              entry point, always loaded, < 120 lines
+SCANTLING.md                              entry point, always loaded, < 130 lines
 scantling/
   config.sh                          hook configuration (branches, checks, patterns)
   STATE.md                           current state, rewritten at the end of every session
@@ -185,8 +185,10 @@ scantling/
     README.md                        how to do recurring operational things
   templates/
     BRIEF.md  EVIDENCE.md  COUNCIL.md  DECISION.md  OUTCOME.md  INCIDENT.md  SCENARIO.md  AUDIT.md
+    ACTION-PACK.md                   how an open-ended ask is expanded before work starts
   tools/
     ratio.sh                         Scantling's own drag gauge: process commits against code commits
+    pack-route.sh                    decides which asks get an action pack (Claude Code hook)
   hooks/
     install.sh  pre-commit  commit-msg  pre-push
 ```
@@ -266,6 +268,12 @@ needs them.
 9. **Append-only files** (`AUDIT-LOG.md`, `REJECTED.md`, decision records) are
    never edited in place. Correct with a new entry that references the old
    one. They are archived per release, never rewritten.
+10. **Open-ended asks get an action pack first.** An ask to change a design,
+    share ideas or build a feature is expanded into a pack (role, goal,
+    context, scope, deliverable, done-when) from
+    `scantling/templates/ACTION-PACK.md`, shown, then carried out. Operational
+    asks (push, commit, run the tests) are done as written. `raw:` skips the
+    pack for one message, `pack:` forces it.
 
 ## Feature lifecycle
 
@@ -314,6 +322,7 @@ Gate 2.
 | What broke and why | `scantling/incidents/` |
 | How to run recurring ops | `scantling/runbooks/` |
 | Whether Scantling is still worth it | `sh scantling/tools/ratio.sh` |
+| How to expand an open-ended ask | `scantling/templates/ACTION-PACK.md` |
 
 ## Project specifics
 
@@ -331,7 +340,7 @@ docs instead of inlining them.}}
 # upgrade. Scantling makes no network call and never checks for updates: this
 # is here so that "what am I running" has an answer without one, and so an
 # upgrade can tell which migration steps apply. See section 11.
-SCANTLING_VERSION=2.0.0
+SCANTLING_VERSION=2.1.0
 
 # Branches that require Gate 2 PROCEED in the audit entry before push.
 SCANTLING_PROTECTED_BRANCHES="main"
@@ -378,6 +387,22 @@ SCANTLING_CHECK_3=""
 
 # Forbid the em dash (U+2014) in added lines and commit messages. 1 = on.
 SCANTLING_FORBID_EMDASH=1
+
+# Action packs (SCANTLING.md rule 10). Read by scantling/tools/pack-route.sh,
+# the Claude Code UserPromptSubmit hook; other agents follow the rule by hand.
+# auto   = open-ended asks (design, ideas, features) get a pack, operational
+#          asks (push, commit, run the tests) pass as written.
+# always = every ask except slash commands and raw: messages.
+# off    = never.
+SCANTLING_PACK_MODE=auto
+
+# 1 = show the pack and wait for a go. 0 = show it and carry it out.
+SCANTLING_PACK_CONFIRM=0
+
+# Optional overrides for the router's word lists (grep -E, matched against the
+# lowercased message). Leave unset to use the defaults in pack-route.sh.
+# SCANTLING_PACK_TRIGGER_PATTERN='design|redesign|idea|feature|...'
+# SCANTLING_PACK_PASS_PATTERN='^(push|commit|run|test|...)([^a-z]|$)'
 ```
 
 ### 3.3 `scantling/STATE.md`
@@ -1309,7 +1334,7 @@ FAIL=0
 # Advisory only: tell the repo when its config and its hooks disagree about
 # which Scantling this is. There is no network call and nothing to check
 # against upstream; this only catches a half-finished migration in this repo.
-SCANTLING_HOOKS_VERSION=2.0.0
+SCANTLING_HOOKS_VERSION=2.1.0
 if [ -z "$SCANTLING_VERSION" ]; then
   echo "scantling: config.sh sets no SCANTLING_VERSION. This looks like a Keel 1.0" >&2
   echo "scantling: config running under 2.0 hooks. See section 11 of the bootstrap," >&2
@@ -1581,6 +1606,196 @@ fi
 exit 0
 ```
 
+### 3.29 `scantling/templates/ACTION-PACK.md`
+
+How an open-ended ask becomes a prompt an agent can execute without guessing.
+Rule 10 of `SCANTLING.md` points here. A pack is not a file: it is shown in the
+reply and, when work is delegated, given to the subagent verbatim.
+
+````markdown
+# Action pack
+
+An open-ended ask ("change the design", "any ideas for onboarding") leaves the
+agent to guess the role, the goal and when to stop. The pack makes those
+explicit before work starts, at the cost of one short read.
+
+## When
+
+| Ask | Treatment |
+|---|---|
+| Operational: push, commit, pull, run, test, build, deploy, rename, revert, answer to a question | As written. No pack. |
+| Precise edit: "fix the null check in donor form" | As written. No pack. |
+| Open-ended: design, idea, feature, approach, improve, "what if" | Pack, then the work. |
+| Starts with `raw:` | As written, whatever it says. |
+| Starts with `pack:` | Pack, whatever it says. |
+
+A message that opens with a command verb is operational even when a trigger
+word follows: "push the design changes" is a push. "Change the design and
+push" is a design ask whose last step is a push, and the push still waits for
+the owner's yes (rule 5).
+
+## Roles
+
+| Kind | Signals | Role | Default deliverable |
+|---|---|---|---|
+| design | look, layout, UI, UX, flow, screen | Product designer who ships in this stack | Two or three options: what changes, which persona gains, cost. One recommended. Then the change, if asked for. |
+| idea | idea, brainstorm, what if, suggest | Product strategist, sceptical of scope | Section 4.9 of the bootstrap in short: problem, three options including "do nothing", a recommendation, and the file it ends in (brief, `R-`, `D-`). |
+| feature | build, add, feature | Product engineer | The pack is the intake for `BRIEF.md`. Run the brief step next; no code before it. |
+| architecture | architecture, approach, refactor, structure | Staff engineer | Options with migration cost and rollback. The choice becomes a `D-`. |
+| improvement | improve, polish, faster, cleaner | Senior engineer who measures first | Before and after numbers, or an honest "not measured". |
+
+## How to fill it
+
+- Inputs: `SCANTLING.md`, `scantling/STATE.md`, and one grep of
+  `decisions/INDEX.md`, `knowledge/REJECTED.md` and `knowledge/CONSTRAINTS.md`
+  for the ask's keywords. Nothing else. Reading the code is the work, not
+  the pack.
+- 250 words at most. A pack longer than the work it describes is ceremony.
+- Prefer a stated assumption to a question. Ask only where a wrong guess is
+  expensive (live data, money, auth, anything a revert does not undo).
+- A hit in `REJECTED.md` or the decisions index goes in On record and is said
+  out loud before any option that reopens it (rule 1).
+
+## Format
+
+```
+Action pack
+Ask: "<the owner's message, verbatim>"
+Kind: design | idea | feature | architecture | improvement
+Role: You are <role> on <project>, working for the owner. <one line of stance>
+Goal: <one sentence: what is observably true when this is done>
+Context:
+- Now: <one or two lines from STATE.md>
+- On record: <D-/R-/C- IDs, one line each, or "nothing: grep -i '<kw>' ... -> 0 hits">
+- Persona: <P-NAME>, or "none fits; assuming <who>"
+Scope: in <...>; out <...>
+Deliverable: <the exact form of the answer>
+Steps: <at most five, numbered>
+Done when: <checkable, not "looks good">
+Tier: <trivial | standard | critical, and why, if code will change>
+Assumed: <what you guessed, so the owner can correct it in one line>
+Stop and ask if: <the one condition that makes a guess expensive>
+```
+````
+
+### 3.30 `scantling/tools/pack-route.sh`
+
+The router behind rule 10 for Claude Code, run as a `UserPromptSubmit` hook
+(section 8 wires it). It prints nothing for an operational ask, so the message
+reaches the agent as written, and prints the pack instruction for an open-ended
+one. It cannot rewrite the message; it adds to what the agent reads with it.
+Other agents have no such hook and follow rule 10 by reading it.
+
+```sh
+#!/bin/sh
+# Scantling action-pack router. A Claude Code UserPromptSubmit hook: reads the
+# hook JSON on stdin and decides whether the owner's message goes to the agent
+# as written, or is first expanded into an action pack (role, goal, context,
+# scope, deliverable, done-when) from scantling/templates/ACTION-PACK.md.
+#
+# Operational asks (push, commit, run the tests) pass untouched: they are
+# already precise, and a pack would only add cost. Open-ended asks (change the
+# design, share an idea, build a feature) are where a vague message turns into
+# a vague result, so those get the pack.
+#
+# Silent output means "pass as is". Anything printed is added to the agent's
+# context for this turn. Never blocks: exit 0 always.
+#
+# Owner overrides, at the start of a message:
+#   raw: ...    never pack this one
+#   pack: ...   always pack this one
+#
+# Test without Claude Code:
+#   printf '{"prompt":"change the login design"}' | sh scantling/tools/pack-route.sh
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+[ -f "$ROOT/scantling/config.sh" ] && . "$ROOT/scantling/config.sh"
+
+MODE=${SCANTLING_PACK_MODE:-auto}
+[ "$MODE" = "off" ] && exit 0
+
+# Pull the "prompt" string out of the hook JSON without jq. Escapes are
+# decoded loosely (\n and \t become spaces): this is for classification only.
+PROMPT=$(awk '
+  { buf = buf $0 "\n" }
+  END {
+    i = index(buf, "\"prompt\"")
+    if (i == 0) exit
+    s = substr(buf, i + 8)
+    sub(/^[ \t\r\n]*:[ \t\r\n]*"/, "", s)
+    out = ""
+    n = length(s)
+    for (k = 1; k <= n; k++) {
+      c = substr(s, k, 1)
+      if (c == "\\") {
+        k++; c = substr(s, k, 1)
+        if (c == "n" || c == "t" || c == "r") c = " "
+        out = out c
+      } else if (c == "\"") {
+        break
+      } else {
+        out = out c
+      }
+    }
+    print tolower(out)
+  }')
+# Collapse whitespace and trim.
+PROMPT=$(printf '%s' "$PROMPT" | tr '\n\t' '  ' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
+[ -z "$PROMPT" ] && exit 0
+
+emit() {
+  if [ "${SCANTLING_PACK_CONFIRM:-0}" = "1" ]; then
+    THEN="Show the pack and stop. Do the work only after the owner says go."
+  else
+    THEN="Show the pack at the top of your reply, then carry it out yourself, as that role."
+  fi
+  cat <<EOF
+[scantling] Action pack required ($1). This message is open-ended, so expand it
+before doing the work. Follow scantling/templates/ACTION-PACK.md:
+- Keep the owner's message verbatim in the Ask line. Pick the role from the
+  template's role table.
+- Fill the pack from SCANTLING.md, scantling/STATE.md and one grep of
+  scantling/decisions/INDEX.md, scantling/knowledge/REJECTED.md and
+  scantling/knowledge/CONSTRAINTS.md for the ask's keywords. Do not read the
+  rest of the repository to write the pack: that is the work, not the pack.
+- Stay inside 250 words. Where the ask is unclear, write the assumption you
+  are making under Assumed, not a question, unless a wrong guess is expensive.
+- $THEN
+- If you hand the work to a subagent, give it the pack verbatim as its prompt.
+The owner can skip this for one message by starting it with "raw:".
+EOF
+  exit 0
+}
+
+# 1. Owner overrides and slash commands.
+case "$PROMPT" in
+  raw:*)  exit 0 ;;
+  pack:*) emit "forced by the owner with pack:" ;;
+  /*)     exit 0 ;;
+esac
+
+[ "$MODE" = "always" ] && emit "SCANTLING_PACK_MODE=always"
+
+# 2. Operational asks pass as written: a message that opens with a command
+# verb is already an instruction, even if a trigger word appears later
+# ("push the design changes").
+OPS=${SCANTLING_PACK_PASS_PATTERN:-'^((please|pls|ok|okay|now|and|then|also|can you|could you|go ahead and) )*(git|push|commit|amend|pull|fetch|merge|rebase|stash|checkout|switch|cherry-pick|tag|release|deploy|ship|run|rerun|test|build|compile|lint|format|install|uninstall|bump|revert|undo|stage|unstage|show|list|open|read|cat|print|status|log|diff|grep|find|search|rename|delete|remove|move|copy|yes|no|y|n|go|continue|proceed|stop|cancel|thanks|thank you)([^a-z]|$)'}
+if printf '%s\n' "$PROMPT" | grep -qE "$OPS"; then
+  exit 0
+fi
+
+# 3. Very short replies ("option 2", "the second one") answer something the
+# agent just asked. They are never packed.
+WORDS=$(printf '%s\n' "$PROMPT" | wc -w | tr -d ' ')
+[ "$WORDS" -lt "${SCANTLING_PACK_MIN_WORDS:-4}" ] && exit 0
+
+# 4. Open-ended asks get the pack.
+TRIG=${SCANTLING_PACK_TRIGGER_PATTERN:-'design|redesign|idea|ideas|brainstorm|rethink|reimagine|rework|improve|improvement|propose|proposal|suggest|suggestion|concept|ux|ui|look and feel|layout|feature|architecture|approach|strategy|how should|what if|what would|explore|vision|mockup|wireframe|polish|overhaul|revamp|better way|make it (better|nicer|cleaner|faster|simpler)'}
+HIT=$(printf '%s\n' "$PROMPT" | grep -oE "(^|[^a-z])($TRIG)([^a-z]|$)" | head -1 | sed 's/^[^a-z]*//; s/[^a-z]*$//')
+[ -n "$HIT" ] && emit "matched \"$HIT\""
+
+exit 0
+```
+
 ---
 
 ## 4. Workflow in detail
@@ -1684,6 +1899,23 @@ Structure that produces decisions instead of chat:
 5. **Gate 1 lite** (10 min): Skeptic and User voices only.
 6. **Write it down** (5 min): brief or `R-` entry or `D-` record. A session
    that ends without a file is a session to repeat later.
+
+### 4.10 Action packs (rule 10)
+
+An open-ended ask is where a one-line message turns into an hour of the wrong
+work. Before starting, the agent writes the pack from
+`scantling/templates/ACTION-PACK.md`: the role it is taking, the goal, what is
+already on record, scope, deliverable and when it is done. It shows the pack,
+then does the work as that role, or stops for a go if `SCANTLING_PACK_CONFIRM=1`.
+
+Operational asks skip it: "push the code" is already a complete instruction,
+and a pack would cost tokens to restate it. In Claude Code the split is made
+by `scantling/tools/pack-route.sh` on every message; elsewhere the agent makes
+it by reading rule 10. The owner overrides either way with `raw:` or `pack:`.
+
+A pack is not filed. If it leads to a feature, it is the intake for
+`BRIEF.md`; if it ends in a choice, that is a `D-` or an `R-`. The pack itself
+is disposable.
 
 ---
 
@@ -1926,6 +2158,43 @@ open: read SCANTLING.md, scantling/STATE.md, and only the CURRENT gate file of t
 close: scan the conversation for choices made and not recorded; run /scantling-decide for each or list them for the user. Move any bug or gap found but not fixed into scantling/BACKLOG.md with an ID, date and source. Rewrite scantling/STATE.md completely, inside SCANTLING_STATE_MAX_WORDS; if it does not fit, the surplus is history and belongs in the audit log or the feature folder, not in STATE.md. Do not commit unless asked.
 ```
 
+`.claude/skills/scantling-pack/SKILL.md`
+```markdown
+---
+name: scantling-pack
+description: Expand an open-ended ask into a Scantling action pack (role, goal, context, scope, deliverable, done-when) before doing the work. Use when the scantling pack hook asks for one, when the owner asks to change a design, share ideas, propose an approach or build a feature, or on /scantling-pack.
+---
+Read scantling/templates/ACTION-PACK.md. Take the ask from the argument, or from the owner's last message.
+If the ask is operational (push, commit, run, test, a precise edit), say no pack is needed and do it as written.
+Otherwise: read SCANTLING.md and scantling/STATE.md, and grep scantling/decisions/INDEX.md, scantling/knowledge/REJECTED.md and scantling/knowledge/CONSTRAINTS.md for the ask's keywords. Do not read other files to write the pack.
+Pick the kind and role from the template's role table. Fill every line of the format inside 250 words, the ask verbatim. Put guesses under Assumed rather than asking, unless a wrong guess touches live data, money, auth or anything a revert does not undo.
+Show the pack. If SCANTLING_PACK_CONFIRM in scantling/config.sh is 1, stop and wait for a go. Otherwise carry it out as that role. If you delegate, the subagent's prompt is the pack verbatim.
+Kind feature: the next step is /scantling-brief with the pack as its input, not code.
+```
+
+`.claude/settings.json`
+
+Wires `scantling/tools/pack-route.sh` (section 3.30) as a prompt hook. If the
+repo already has this file, merge the `UserPromptSubmit` entry into it rather
+than replacing it.
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/scantling/tools/pack-route.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ---
 
 ## 9. Seeding an existing project
@@ -1994,6 +2263,9 @@ Things commonly adjusted:
 - A sixth council voice (Accessibility, Finance, Legal).
 - Scenario waiver never allowed (remove the env check from pre-commit).
 - Outcome review at +30 days for low-traffic products.
+- Action packs: `SCANTLING_PACK_MODE=off` if the owner already writes full
+  prompts, `always` for a team new to agents, or extra words in
+  `SCANTLING_PACK_TRIGGER_PATTERN` for the project's own vocabulary.
 
 Do not remove: the search-before-propose rule, the audit entry on push, the
 verdict line format. Those are what make the hooks and the habit hold.

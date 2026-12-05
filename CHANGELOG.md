@@ -3,6 +3,26 @@
 Scantling was called **Keel** through 1.0.0. Releases before 2.0.0 shipped
 under that name.
 
+## 2.1.0 (2026-12-05)
+
+**Action packs.** An open-ended ask (change a design, share ideas, build a
+feature) is now expanded into a short pack before work starts: the role the
+agent takes, the goal, what is already on record, scope, deliverable and when
+it is done. Operational asks (push, commit, run the tests) pass as written,
+because they are already complete instructions and restating them only costs
+tokens. New: rule 10 in `SCANTLING.md`, `scantling/templates/ACTION-PACK.md`,
+`scantling/tools/pack-route.sh` (a Claude Code `UserPromptSubmit` hook, wired
+by `.claude/settings.json` when installed with `--skills`), the
+`scantling-pack` skill, and `SCANTLING_PACK_MODE` / `SCANTLING_PACK_CONFIRM` in
+`config.sh`. The owner overrides per message with `raw:` or `pack:`. A pack
+is never filed; a feature's pack is the intake for its brief.
+
+Existing installs: copy the four new files, add the two config lines, add
+rule 10 and its lookup row to `SCANTLING.md`, and merge the hook entry into
+`.claude/settings.json`. Then set `SCANTLING_VERSION=2.1.0` in `config.sh` and
+`SCANTLING_HOOKS_VERSION=2.1.0` in `scantling/hooks/pre-push`, so the advisory
+version check agrees. Nothing else changes.
+
 ## 2.0.0 (2026-09-14)
 
 **Renamed from Keel to Scantling.** "Keel" is a common English word and

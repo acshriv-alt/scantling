@@ -10,7 +10,7 @@ FAIL=0
 # Advisory only: tell the repo when its config and its hooks disagree about
 # which Scantling this is. There is no network call and nothing to check
 # against upstream; this only catches a half-finished migration in this repo.
-SCANTLING_HOOKS_VERSION=2.0.0
+SCANTLING_HOOKS_VERSION=2.1.0
 if [ -z "$SCANTLING_VERSION" ]; then
   echo "scantling: config.sh sets no SCANTLING_VERSION. This looks like a Keel 1.0" >&2
   echo "scantling: config running under 2.0 hooks. See section 11 of the bootstrap," >&2

@@ -226,6 +226,30 @@ A waiver may not cite an earlier waiver as its reason.
 
 ---
 
+## Action packs
+
+"Change the design and share some ideas" leaves an agent to guess its role,
+its goal and when to stop. Rule 10 makes those explicit first: an open-ended
+ask is expanded into an action pack (role, goal, what is already on record,
+scope, deliverable, done-when) from `scantling/templates/ACTION-PACK.md`,
+shown, then carried out as that role. "Push the code" is already a complete
+instruction and goes through as written.
+
+In Claude Code the split is automatic: `scantling/tools/pack-route.sh` runs as
+a `UserPromptSubmit` hook (installed with `--skills`) and stays silent for
+operational asks. Other agents follow rule 10 by reading it. Start a message
+with `raw:` to skip the pack, or `pack:` to force one. `SCANTLING_PACK_MODE`
+in `config.sh` is `auto`, `always` or `off`; `SCANTLING_PACK_CONFIRM=1` stops
+after the pack for a go.
+
+Check what the router would do with a message:
+
+```sh
+printf '{"prompt":"rethink the dashboard layout"}' | sh scantling/tools/pack-route.sh
+```
+
+---
+
 ## Docs
 
 - [INSTALL.md](INSTALL.md): the three install paths, seeding, first push.
@@ -251,6 +275,6 @@ Price ceremony to risk, and make the author state the risk on the record.
 Gather evidence once, judge independently. Give every growing file a
 compaction path. One fact, one home.
 
-MIT licence. Version 2.0.0, released 2026-09-14. Previously named Keel; see
+MIT licence. Version 2.1.0, released 2026-12-05. Previously named Keel; see
 [CHANGELOG.md](CHANGELOG.md) for the rename and the migration path, and
 [CONTRIBUTING.md](CONTRIBUTING.md).

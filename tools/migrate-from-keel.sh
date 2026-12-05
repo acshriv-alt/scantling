@@ -178,7 +178,7 @@ NOTE
 fi
 
 # --------------------------------------------- 5. config: version + carryover
-say "write SCANTLING_VERSION=2.0.0 into scantling/config.sh"
+say "write SCANTLING_VERSION ($(sed -n "s/^SCANTLING_VERSION=//p" "$HERE/template/scantling/config.sh")) into scantling/config.sh"
 if [ "$DRY" != "1" ]; then
   CFG="$TARGET/scantling/config.sh"
   cp "$HERE/template/scantling/config.sh" "$CFG"
