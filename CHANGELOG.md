@@ -5,12 +5,13 @@ under that name.
 
 ## Unreleased
 
-**Optional guides for UI work.** New `guides/` folder with two portable
+**Optional guides for UI work.** New `guides/` folder with three portable
 standards: `DESIGN_BIBLE.md` (structure, copy, tokens, affordance,
-components, accessibility, a lessons ledger and a project sheet) and
+components, accessibility, a lessons ledger and a project sheet),
 `COLOUR_BIBLE.md` (deriving, building, testing and governing a brand's
-colour, every claim graded by evidence). Both came out of a Scantling
-project's redesign on 2026-12-11. They are not installed and nothing in the
+colour, every claim graded by evidence) and `LOGO_BIBLE.md` (designing a
+mark, from strategy to the delivery checklist). All three came out of a
+Scantling project's rebrand and redesign in December 2026. They are not installed and nothing in the
 template changes: a project that builds screens copies them in and adds one
 row to "Where things live" in `SCANTLING.md`. See `guides/README.md`.
 

@@ -260,7 +260,7 @@ printf '{"prompt":"rethink the dashboard layout"}' | sh scantling/tools/pack-rou
 - [docs/HOOKS.md](docs/HOOKS.md): behaviour, bypass, Windows, chaining, CI, smoke test.
 - [docs/AGENTS.md](docs/AGENTS.md): pointer snippets for each agent and editor.
 - [docs/FAQ.md](docs/FAQ.md).
-- [guides/](guides/): optional design and colour standards for projects that build a UI. Not installed; copy what you need.
+- [guides/](guides/): optional design, colour and logo standards for projects that build a UI. Not installed; copy what you need.
 - [examples/](examples/): a filled decision, brief, council verdict, audit entry, state file, and a scrubbed adoption plan for an existing project.
 
 ---

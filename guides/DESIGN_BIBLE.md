@@ -958,6 +958,9 @@ clamp. Do not show rules the product does not implement.
 
 ## 16. Brand and logo
 
+The full process for designing a mark is in [LOGO_BIBLE.md](LOGO_BIBLE.md). This
+section is the short version a screen designer needs.
+
 ### 16.1 The mark
 
 - Strategy before sketches. Start from the relationship or the user's moment, not

@@ -92,7 +92,7 @@ it the same for years.**
 
 | Area | Why not | Go to |
 |---|---|---|
-| Logo design | Its own discipline; colour is one input | The project's logo playbook, if it has one |
+| Logo design | Its own discipline; colour is one input | [LOGO_BIBLE.md](LOGO_BIBLE.md) |
 | Illustration and photography grading | Craft and taste, not rules | A specialist |
 | Colour management engineering (ICC profiles, rendering intents) | Technical; only the decisions are here | Print vendor, colour management references |
 | Paint, textile and packaging production | Physical processes need vendor proofs | RAL, Pantone and vendor guides |
