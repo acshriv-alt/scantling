@@ -3,6 +3,19 @@
 Scantling was called **Keel** through 1.0.0. Releases before 2.0.0 shipped
 under that name.
 
+## Unreleased
+
+**Optional guides for UI work.** New `guides/` folder with two portable
+standards: `DESIGN_BIBLE.md` (structure, copy, tokens, affordance,
+components, accessibility, a lessons ledger and a project sheet) and
+`COLOUR_BIBLE.md` (deriving, building, testing and governing a brand's
+colour, every claim graded by evidence). Both came out of a Scantling
+project's redesign on 2026-12-11. They are not installed and nothing in the
+template changes: a project that builds screens copies them in and adds one
+row to "Where things live" in `SCANTLING.md`. See `guides/README.md`.
+
+Existing installs: nothing to do.
+
 ## 2.1.0 (2026-12-05)
 
 **Action packs.** An open-ended ask (change a design, share ideas, build a
