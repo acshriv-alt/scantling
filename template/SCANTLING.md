@@ -1,7 +1,7 @@
 # {{PROJECT_NAME}}: Scantling entry point
 
 Read this file at the start of every session. Then read `scantling/STATE.md`
-(capped at 400 words). Then read only the **current** gate file of whatever is
+(about 400 words). Then read only the **current** gate file of whatever is
 in flight, not the whole feature folder: closed gates are history and stay
 closed. Nothing else is loaded by default. Open other files when the work
 needs them.
@@ -23,8 +23,8 @@ needs them.
    | Tier | Means | Costs |
    |---|---|---|
    | `trivial` | No persona sees a difference. One revert undoes it completely, with no data effect. | Nothing but the tier line |
-   | `standard` | A persona notices. No irreversible data, money or auth effect. | Scenario, and Gate 1 if it is a feature |
-   | `critical` | Live data, money, auth, personal data, or anything a revert does not undo. | Scenario, both gates, full council |
+   | `standard` | A persona notices. No irreversible data, money or auth effect. | Scenario; a feature also needs its brief |
+   | `critical` | Live data, money, auth, personal data, or anything a revert does not undo. | Scenario, both gates, full council, audit entry |
 
    The tier is a claim about **blast radius, not diff size**. Dropping a table
    no code reads is `trivial` at any line count. Altering a column live rows
@@ -45,11 +45,12 @@ needs them.
    file the coverage map names (`scantling/scenarios/areas/AREA.md`). Code that
    matches no area must be mapped into `scantling/scenarios/SCENARIOS.md` in the
    same commit. Waive with `SCANTLING_WAIVE_SCENARIOS=1` plus a `Waiver:` line.
-5. **Pushes to audited branches carry an audit entry** in
-   `scantling/audits/AUDIT-LOG.md` and an updated `scantling/STATE.md`. Pushes to
-   protected branches also need `Gate 2: PROCEED` and a `Reality-check:` line.
-   The pre-push hook enforces it. Stop after committing and ask the owner
-   before any push.
+5. **Critical work and release tags carry an audit entry** in
+   `scantling/audits/AUDIT-LOG.md`, with `Gate 2: PROCEED` for a protected
+   branch. Below that the commit messages and the checks are the record.
+   Feature work reaching a protected branch needs a `Reality-check:` line.
+   Pre-push enforces it. **Always** stop after committing and ask the owner
+   before any push, at every tier.
 6. **One system of record.** Anything Scantling covers is written in `scantling/` and
    nowhere else. `scantling/knowledge/SOURCES.md` lists every older tracking file
    and whether it was replaced, kept or deferred. Archived files are never
@@ -66,34 +67,36 @@ needs them.
     `scantling/templates/ACTION-PACK.md`, shown, then carried out. Operational
     asks (push, commit, run the tests) are done as written. `raw:` skips the
     pack for one message, `pack:` forces it.
+11. **A `D-` is for a real choice between options.** Adjusting a decision
+    inside its own spirit (one more colour token) is a `Note: ... (D-0024)`
+    line in the gate file and commit body, not a new record.
 
 ## Feature lifecycle
 
 ```
 idea -> check REJECTED + decisions -> F-xxxx/BRIEF.md -> declare the tier
      -> one evidence pass (EVIDENCE.md: commands and output, no judgement)
-     -> Gate 1 council over EVIDENCE.md   solo at standard, five voices at critical
+     -> critical only: evidence pass, then Gate 1 council, BEFORE any code
      -> decisions logged -> scenarios written first
      -> code, commits tagged [F-xxxx] with a Tier line
-     -> Gate 2 council on the diff (critical only, or a fix on a critical path)
-     -> audit entry, incl. Reality-check -> owner approves -> push
+     -> critical only: Gate 2 council on the diff, then an audit entry
+     -> Reality-check line (protected branch) -> owner approves -> push
      -> +14 days: OUTCOME.md -> feeds REJECTED / decisions / constraints
 ```
 
 Bug fixes (`[fix]`) skip Gate 1. They need a scenario at tier `standard` and
-above, and an audit entry on audited branches. A fix at tier `critical` needs
-Gate 2.
+above. A fix at tier `critical` needs Gate 2 and an audit entry. Any gate or
+review that fails twice goes to the owner, never a third round.
 
 ## Session protocol
 
 - **Start**: read this file, `scantling/STATE.md`, and the current gate file only.
 - **During**: log decisions the moment they are made, not at the end.
 - **End**: rewrite `scantling/STATE.md` (Now, In flight, Next, Blocked, Last
-  session) inside 400 words. It is rewritten, never appended. Add to
-  `BACKLOG.md` anything found but not fixed.
-- **Monthly**: run `sh scantling/tools/ratio.sh`. If commits carrying only process
-  have outnumbered commits carrying code for a month, Scantling has become the
-  project. Cut ceremony and record the cut as a `D-`.
+  session), once per session, not per push, in about 400 words (hard cap
+  800). Add to `BACKLOG.md` anything found but not fixed.
+- **Weekly**: when `ratio.sh` (run by pre-push) says the last 7 days were
+  above 1:1, make one of the cuts it lists and record it as a `D-`.
 
 ## Where things live
 

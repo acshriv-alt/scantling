@@ -35,8 +35,9 @@ that needs a missing fact writes `Evidence gap: <question>, answerable by
 <command>`; the chair runs it once, appends the answer, and reruns the voices.
 
 What the council costs is set by the tier the change declares:
-`trivial` buys nothing, `standard` buys a solo pass (one agent, five voices in
-sequence), `critical` buys the full parallel form. See [TIERS.md](TIERS.md).
+`trivial` buys nothing, `standard` buys an optional solo pass (one agent, five
+voices in sequence) when the brief has open questions, `critical` buys the
+full parallel form, required before any code. See [TIERS.md](TIERS.md).
 
 Respect the caps: 150 words per voice, 200 for the chair. Under-length and
 specific beats full-length and vague.
@@ -58,6 +59,8 @@ Exactly one of:
 - `Verdict: PROCEED WITH CHANGES` : the normal outcome. Every change is a
   checkbox, a required edit, not a suggestion. Gate 2 opens by checking them.
 - `Verdict: REWORK` : the brief or the diff goes back. Two or three reasons.
+  A second REWORK ends the gate: the chair writes an `Escalated:` line with
+  the options and the owner picks. There is no third round.
 - `Verdict: REJECT` : the feature should not be built. An `R-` entry is
   written in the same sitting with the revisit trigger.
 

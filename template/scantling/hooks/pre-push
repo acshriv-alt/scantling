@@ -1,72 +1,165 @@
 #!/bin/sh
-# Scantling pre-push: audit entry + STATE.md for audited branches, Gate 2 for protected, checks everywhere.
-# stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+# Scantling pre-push. The record a push needs is priced by the highest tier
+# declared among the commits being pushed:
+#   below SCANTLING_AUDIT_MIN_TIER  the commit messages and the checks this hook
+#                                   runs are the record
+#   at or above it                  an AUDIT-LOG.md entry for this branch
+#   critical, on a protected branch Gate 2: PROCEED in that entry
+#   feature work at standard+, on   a Reality-check line, in the entry or in a
+#   a protected branch              commit message in the range
+#   a release tag                   a last entry with "Release: <tag>"
+# Checks run when the push changes their paths (SCANTLING_CHECK_n_PATHS).
+# Unset knobs keep the 2.1 behaviour. CI reuses this file: see
+# ci/scantling-check.yml in the Scantling repository. stdin lines:
+#   <local ref> <local sha> <remote ref> <remote sha>
 ROOT=$(git rev-parse --show-toplevel)
 . "$ROOT/scantling/config.sh"
 REMOTE_NAME=$1
 ZERO=0000000000000000000000000000000000000000
 FAIL=0
+LOG="$ROOT/scantling/audits/AUDIT-LOG.md"
 
 # Advisory only: tell the repo when its config and its hooks disagree about
 # which Scantling this is. There is no network call and nothing to check
 # against upstream; this only catches a half-finished migration in this repo.
-SCANTLING_HOOKS_VERSION=2.1.0
+SCANTLING_HOOKS_VERSION=2.2.0
 if [ -z "$SCANTLING_VERSION" ]; then
   echo "scantling: config.sh sets no SCANTLING_VERSION. This looks like a Keel 1.0" >&2
-  echo "scantling: config running under 2.0 hooks. See section 11 of the bootstrap," >&2
+  echo "scantling: config running under 2.x hooks. See section 11 of the bootstrap," >&2
   echo "scantling: or run tools/migrate-from-keel.sh from the Scantling repository." >&2
 elif [ "$SCANTLING_VERSION" != "$SCANTLING_HOOKS_VERSION" ]; then
   echo "scantling: config says $SCANTLING_VERSION, hooks say $SCANTLING_HOOKS_VERSION." >&2
-  echo "scantling: finish the upgrade, or correct SCANTLING_VERSION if it is stale." >&2
+  echo "scantling: finish the upgrade (bootstrap section 12), or correct SCANTLING_VERSION." >&2
 fi
 
 in_list() { for x in $2; do [ "$1" = "$x" ] && return 0; done; return 1; }
 
+rank() {
+  case "$1" in
+    trivial)  echo 0 ;;
+    standard) echo 1 ;;
+    critical) echo 2 ;;
+    *)        echo -1 ;;
+  esac
+}
+
+AUDIT_RANK=$(rank "${SCANTLING_AUDIT_MIN_TIER:-trivial}")
+[ "$AUDIT_RANK" -lt 0 ] && AUDIT_RANK=0
+
+# The last entry in the live audit log, or nothing.
+last_entry() {
+  [ -f "$LOG" ] || return 0
+  awk '/^## A-/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$LOG"
+}
+
+ALL_CHANGED=""
+RANGE_OK=1
+NL='
+'
+
 while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$local_sha" = "$ZERO" ] && continue   # deleting a branch
+  [ "$local_sha" = "$ZERO" ] && continue   # deleting a ref
+
+  # Release tags: the audit entry is the release record.
+  case "$remote_ref" in
+    refs/tags/*)
+      tag=${remote_ref#refs/tags/}
+      if [ -n "$SCANTLING_RELEASE_TAG_PATTERN" ] && printf '%s\n' "$tag" | grep -qE "$SCANTLING_RELEASE_TAG_PATTERN"; then
+        if ! last_entry | grep -qF "Release: $tag"; then
+          echo "scantling: '$tag' is a release tag and the last audit entry has no 'Release: $tag' line." >&2
+          echo "scantling: write the release entry (/scantling-audit) before pushing the tag." >&2
+          FAIL=1
+        fi
+      fi
+      continue
+      ;;
+  esac
   branch=${remote_ref#refs/heads/}
 
-  # Files touched by the commits being pushed. For a branch that is new on the
-  # remote, take every local commit not already on any of that remote's refs.
+  # Commits being pushed. For a branch new on the remote, every local commit
+  # not already on one of that remote's refs. If the remote tip is not in
+  # this clone, the range is unknown: say so, and run every check below.
   if [ "$remote_sha" = "$ZERO" ]; then
     range="$local_sha (not yet on $REMOTE_NAME)"
-    CHANGED=$(git log --name-only --pretty=format: "$local_sha" --not --remotes="$REMOTE_NAME" 2>/dev/null)
-  else
+    set -- "$local_sha" --not --remotes="$REMOTE_NAME"
+  elif git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range="$remote_sha..$local_sha"
-    CHANGED=$(git log --name-only --pretty=format: "$range" 2>/dev/null)
+    set -- "$remote_sha..$local_sha"
+  else
+    echo "scantling: $branch: remote tip $remote_sha is not in this clone; fetch first." >&2
+    echo "scantling: the push range is unknown, so every check runs." >&2
+    RANGE_OK=0
+    continue
+  fi
+  CHANGED=$(git log --name-only --pretty=format: "$@" 2>/dev/null)
+  ALL_CHANGED="$ALL_CHANGED$NL$CHANGED"
+
+  in_list "$branch" "$SCANTLING_AUDITED_BRANCHES" || continue
+
+  # Highest declared tier in the range, and whether it holds feature work at
+  # standard or above. Commits with no Tier line touched no code (commit-msg
+  # sees to that) and count as trivial.
+  SUMMARY=$(git log --format='%B%x1e' "$@" 2>/dev/null | awk '
+    BEGIN { RS = "\036"; max = 0; feat = 0 }
+    {
+      t = 0
+      n = split($0, L, "\n")
+      for (i = 1; i <= n; i++) {
+        if (L[i] ~ /^Tier:[ ]*critical/) t = 2
+        else if (L[i] ~ /^Tier:[ ]*standard/ && t < 1) t = 1
+      }
+      if (t > max) max = t
+      if (t >= 1 && $0 ~ /\[F-[0-9][0-9][0-9][0-9]\]/) feat = 1
+    }
+    END { print max, feat }')
+  MAX=${SUMMARY% *}
+  FEAT=${SUMMARY#* }
+  [ -z "$MAX" ] && MAX=0
+  [ -z "$FEAT" ] && FEAT=0
+  PROTECTED=0
+  in_list "$branch" "$SCANTLING_PROTECTED_BRANCHES" && PROTECTED=1
+
+  if [ "${SCANTLING_STATE_ON_PUSH:-1}" = "1" ] && ! printf '%s\n' "$CHANGED" | grep -q '^scantling/STATE.md$'; then
+    echo "scantling: push to '$branch' does not update scantling/STATE.md in $range" >&2; FAIL=1
   fi
 
-  if in_list "$branch" "$SCANTLING_AUDITED_BRANCHES"; then
+  NEED_AUDIT=0
+  [ "$MAX" -ge "$AUDIT_RANK" ] && NEED_AUDIT=1
+
+  if [ "$NEED_AUDIT" = "1" ]; then
+    LAST=$(last_entry)
     if ! printf '%s\n' "$CHANGED" | grep -q '^scantling/audits/AUDIT-LOG.md$'; then
-      echo "scantling: push to '$branch' has no new entry in scantling/audits/AUDIT-LOG.md in $range" >&2; FAIL=1
+      echo "scantling: push to '$branch' holds tier ${SCANTLING_AUDIT_MIN_TIER:-trivial}+ work and no new entry in scantling/audits/AUDIT-LOG.md in $range" >&2; FAIL=1
     fi
-    if ! printf '%s\n' "$CHANGED" | grep -q '^scantling/STATE.md$'; then
-      echo "scantling: push to '$branch' does not update scantling/STATE.md in $range" >&2; FAIL=1
-    fi
-    LAST=$(awk '/^## A-/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$ROOT/scantling/audits/AUDIT-LOG.md")
     if ! printf '%s' "$LAST" | grep -q "^Branch: $branch"; then
       echo "scantling: last audit entry is not for branch '$branch'" >&2; FAIL=1
     fi
-    if in_list "$branch" "$SCANTLING_PROTECTED_BRANCHES"; then
-      if ! printf '%s' "$LAST" | grep -qE '^Gate 2: PROCEED'; then
-        echo "scantling: '$branch' is protected and the last audit entry lacks 'Gate 2: PROCEED'" >&2; FAIL=1
-      fi
-      # The reality check binds here, at the moment the work reaches users,
-      # not at Gate 1 where it only ever produced waivers.
-      if ! printf '%s' "$LAST" | grep -qE '^Reality-check: .{10,}'; then
-        echo "scantling: '$branch' is protected and the last audit entry has no 'Reality-check:' line." >&2
-        echo "scantling: quote the real person who was asked, or write" >&2
-        echo "scantling:   Reality-check: waived: <reason> (AS-xxx)" >&2
-        echo "scantling: a waiver writes an assumption and may not cite an earlier waiver." >&2
-        FAIL=1
-      fi
+    if [ "$PROTECTED" = "1" ] && [ "$MAX" -ge 2 ] && ! printf '%s' "$LAST" | grep -qE '^Gate 2: PROCEED'; then
+      echo "scantling: '$branch' is protected, the range holds critical work, and the last audit entry lacks 'Gate 2: PROCEED'" >&2; FAIL=1
+    fi
+    RC_SOURCE=$LAST
+  else
+    RC_SOURCE=$(git log --format=%B "$@" 2>/dev/null)
+  fi
+
+  # The reality check binds where work reaches users, and only for feature
+  # work a persona would notice.
+  if [ "$PROTECTED" = "1" ] && [ "$FEAT" = "1" ]; then
+    if ! printf '%s\n' "$RC_SOURCE" | grep -qE '^Reality-check: .{10,}'; then
+      echo "scantling: '$branch' is protected and gets feature work at standard or above," >&2
+      echo "scantling: with no 'Reality-check:' line (in the audit entry, or below the audit tier" >&2
+      echo "scantling: in any commit message being pushed). Quote the real person asked, or write" >&2
+      echo "scantling:   Reality-check: waived: <reason> (AS-xxx)" >&2
+      echo "scantling:   Reality-check: N/A: under two days of work" >&2
+      echo "scantling: a waiver writes an assumption and may not cite an earlier waiver." >&2
+      FAIL=1
     fi
   fi
 done
 
 # Append-only is about integrity, not about one file growing forever.
 if [ "${SCANTLING_AUDIT_MAX_ENTRIES:-0}" -gt 0 ]; then
-  ENTRIES=$(grep -c '^## A-' "$ROOT/scantling/audits/AUDIT-LOG.md" 2>/dev/null)
+  ENTRIES=$(grep -c '^## A-' "$LOG" 2>/dev/null)
   [ -z "$ENTRIES" ] && ENTRIES=0
   if [ "$ENTRIES" -gt "$SCANTLING_AUDIT_MAX_ENTRIES" ]; then
     echo "scantling: AUDIT-LOG.md holds $ENTRIES entries, max is $SCANTLING_AUDIT_MAX_ENTRIES." >&2
@@ -78,8 +171,21 @@ fi
 
 [ "$FAIL" = "1" ] && exit 1
 
-for c in "$SCANTLING_CHECK_1" "$SCANTLING_CHECK_2" "$SCANTLING_CHECK_3"; do
+# CI runs this hook for the gate alone, on a runner without the toolchain.
+[ "$SCANTLING_GATE_ONLY" = "1" ] && exit 0
+
+# Checks. A check with a _PATHS pattern runs only when the push changes a file
+# it covers; a full run belongs nightly or in CI, not on every push.
+for i in 1 2 3; do
+  eval "c=\${SCANTLING_CHECK_$i}"
+  eval "p=\${SCANTLING_CHECK_${i}_PATHS}"
   [ -z "$c" ] && continue
+  if [ -n "$p" ] && [ "$RANGE_OK" = "1" ] && [ "$SCANTLING_CHECK_ALL" != "1" ]; then
+    if ! printf '%s\n' "$ALL_CHANGED" | grep -qE "$p"; then
+      echo "scantling: skipped (nothing under $p in this push): $c"
+      continue
+    fi
+  fi
   echo "scantling: running: $c"
   if ! sh -c "$c"; then
     echo "scantling: check failed: $c" >&2

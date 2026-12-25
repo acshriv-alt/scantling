@@ -102,7 +102,7 @@ scantling: done. Next:
      Running two records is the most expensive state available.
   4. Map the scenario areas in scantling/scenarios/AREAS.map, and create the
      matching scantling/scenarios/areas/*.md files.
-  5. Write scantling/STATE.md from the current branch, inside 400 words.
+  5. Write scantling/STATE.md from the current branch, in about 400 words.
   6. git add SCANTLING.md AGENTS.md scantling && git commit -m "[scantling] install Scantling"
      (the commit-msg hook is already active: the [scantling] tag is required, and
      a commit touching code also needs a "Tier:" line in the body)

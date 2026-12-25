@@ -9,7 +9,7 @@ happening in agent-built projects. Remove one and that failure returns.
 session reconstructing where things are from git log and a long handoff, and
 gets it slightly wrong.
 
-**Shape**: five headings, capped at 400 words. Now (branch, production,
+**Shape**: five headings, about 400 words (hook warns past 400, refuses past 800). Now (branch, production,
 pending migrations, env drift). In flight. Next three, in order. Blocked.
 Last session in six lines.
 

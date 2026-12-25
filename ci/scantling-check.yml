@@ -1,52 +1,45 @@
 # Optional GitHub Action. Copy to .github/workflows/scantling-check.yml in your repo.
 #
-# Mirrors the pre-push hook for pull requests into protected branches, so the
-# gate holds even when someone pushes with --no-verify or from a machine
-# without the hooks. Adjust the branch list to match SCANTLING_PROTECTED_BRANCHES.
+# Runs the pre-push hook's gate on pull requests into protected branches, so
+# it holds even when someone pushes with --no-verify or from a machine
+# without the hooks, and runs every check nightly, because pre-push skips
+# the ones a push cannot break. Adjust the branch list to match
+# SCANTLING_PROTECTED_BRANCHES.
 
 name: scantling-check
 
 on:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "30 21 * * *"   # nightly: every check, whatever changed
+  workflow_dispatch:
 
 jobs:
-  scantling:
+  gate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Audit entry and STATE.md present in this PR
+      # The pre-push hook itself, fed the PR range as if it were a push, so
+      # CI and the hook cannot drift apart. Gate only: the checks need the
+      # project's toolchain and run in the nightly job.
+      - name: Push gate (scantling/hooks/pre-push)
         run: |
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
-          CHANGED=$(git diff --name-only "$BASE" "$HEAD")
-          echo "$CHANGED" | grep -q '^scantling/audits/AUDIT-LOG.md$' || { echo "scantling: no new audit entry in this PR"; exit 1; }
-          echo "$CHANGED" | grep -q '^scantling/STATE.md$' || { echo "scantling: scantling/STATE.md not updated in this PR"; exit 1; }
-
-      - name: Last audit entry targets this branch with Gate 2 PROCEED
-        run: |
           BRANCH="${{ github.event.pull_request.base.ref }}"
-          LAST=$(awk '/^## A-/{b=""} {b=b $0 "\n"} END{printf "%s", b}' scantling/audits/AUDIT-LOG.md)
-          printf '%s' "$LAST" | grep -q "^Branch: $BRANCH" || { echo "scantling: last audit entry is not for $BRANCH"; exit 1; }
-          printf '%s' "$LAST" | grep -qE '^Gate 2: PROCEED' || { echo "scantling: last audit entry lacks 'Gate 2: PROCEED'"; exit 1; }
-          printf '%s' "$LAST" | grep -qE '^Reality-check: .{10,}' || { echo "scantling: last audit entry lacks a 'Reality-check:' line"; exit 1; }
+          printf 'refs/heads/pr %s refs/heads/%s %s\n' "$HEAD" "$BRANCH" "$BASE" |
+            SCANTLING_GATE_ONLY=1 sh scantling/hooks/pre-push origin
 
-      - name: Audit log is archived, not unbounded
+      - name: STATE.md within its hard word cap
         run: |
           . ./scantling/config.sh
-          MAX=${SCANTLING_AUDIT_MAX_ENTRIES:-0}
-          if [ "$MAX" -gt 0 ]; then
-            N=$(grep -c '^## A-' scantling/audits/AUDIT-LOG.md || echo 0)
-            [ "$N" -le "$MAX" ] || { echo "scantling: AUDIT-LOG.md holds $N entries, max $MAX. Archive into scantling/audits/archive/."; exit 1; }
-          fi
-
-      - name: STATE.md within its word cap
-        run: |
-          . ./scantling/config.sh
-          CAP=${SCANTLING_STATE_MAX_WORDS:-0}
+          SOFT=${SCANTLING_STATE_MAX_WORDS:-0}
+          CAP=${SCANTLING_STATE_HARD_MAX_WORDS:-$((SOFT * 2))}
           if [ "$CAP" -gt 0 ]; then
             W=$(wc -w < scantling/STATE.md | tr -d ' ')
             [ "$W" -le "$CAP" ] || { echo "scantling: scantling/STATE.md is $W words, cap $CAP."; exit 1; }
@@ -81,3 +74,14 @@ jobs:
               echo "scantling: $(git log -1 --format='%h %s' "$sha") touches code with no valid Tier: line"; FAIL=1; }
           done
           [ "$FAIL" = "0" ]
+
+  # Path-aware checks skip suites a push cannot break. This job runs all of
+  # them every night, so a skipped suite never goes stale for long. Add the
+  # project's toolchain setup (node, python) before the last step.
+  full-checks:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every SCANTLING_CHECK_n
+        run: SCANTLING_CHECK_ALL=1 sh scantling/hooks/pre-push origin </dev/null

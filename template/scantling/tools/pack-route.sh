@@ -18,6 +18,8 @@
 #
 # Test without Claude Code:
 #   printf '{"prompt":"change the login design"}' | sh scantling/tools/pack-route.sh
+#   printf '{"prompt":"<task-notification>explore the design</task-notification>"}' | sh scantling/tools/pack-route.sh
+#     (silent: nothing the owner typed)
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -f "$ROOT/scantling/config.sh" ] && . "$ROOT/scantling/config.sh"
 
@@ -51,6 +53,33 @@ PROMPT=$(awk '
   }')
 # Collapse whitespace and trim.
 PROMPT=$(printf '%s' "$PROMPT" | tr '\n\t' '  ' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
+
+# Classify only what the owner typed. Harnesses wrap what they add to a
+# prompt in tags: system reminders, browser or IDE instructions, pasted
+# content, a subagent's or background task's report. Words inside those
+# ("explore", "design") are not the owner's ask, so every <tag>...</tag> block
+# is cut before matching, and a lone tag is dropped. A prompt that was only
+# such blocks, such as a task notification, passes untouched.
+PROMPT=$(printf '%s\n' "$PROMPT" | awk '
+  {
+    s = $0; out = ""
+    while (match(s, /<[a-z][a-z0-9_:-]*[^<>]*>/)) {
+      tagtxt = substr(s, RSTART, RLENGTH)
+      name = substr(tagtxt, 2); sub(/[^a-z0-9_:-].*$/, "", name)
+      out = out substr(s, 1, RSTART - 1)
+      rest = substr(s, RSTART + RLENGTH)
+      if (substr(tagtxt, RLENGTH - 1, 1) != "/") {
+        k = index(rest, "</" name ">")
+        if (k == 0) k = index(rest, "</" name " ")
+        if (k > 0) {
+          rest = substr(rest, k)
+          rest = substr(rest, index(rest, ">") + 1)
+        }
+      }
+      s = " " rest
+    }
+    print out s
+  }' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
 [ -z "$PROMPT" ] && exit 0
 
 emit() {

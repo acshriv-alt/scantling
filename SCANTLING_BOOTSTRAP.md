@@ -9,7 +9,7 @@ no longer needed.
 Scantling is agent-agnostic. It is plain markdown, plain git hooks, and a small set
 of habits. Optional Claude Code skills are in section 8.
 
-Version: 2.1.0, 2026-12-05. Repository: github.com/acshriv-alt/scantling. The same files exist as a copyable tree under `template/` in that repository.
+Version: 2.2.0, 2026-12-25. Repository: github.com/acshriv-alt/scantling. The same files exist as a copyable tree under `template/` in that repository.
 
 **This project was called Keel through 1.0.0.** It was renamed in 2.0.0
 because "keel" is a common English word already carrying several developer
@@ -27,7 +27,8 @@ prices ceremony by a declared risk tier, splits evidence from judgement, caps
 what grows, and insists on one system of record.
 
 See section 11 for the full change list, the rename, and how to migrate an
-existing Keel 1.0 install.
+existing Keel 1.0 install. Section 12 covers 2.2.0, which prices the push
+record and Gate 1 by tier, and how to upgrade a 2.1 install.
 
 ---
 
@@ -132,7 +133,7 @@ implements:
    area of the codebase, so the hook can ask for the one area file a change
    touches instead of a single growing corpus.
 8. Write the first `scantling/STATE.md` from the current repo and branch state.
-   It has a 400 word cap and the hook enforces it.
+   Aim for 400 words: the hook warns past that and refuses past 800.
 9. Run `git add scantling SCANTLING.md AGENTS.md` (or the file edited in step 4), then
    commit with message `[scantling] install Scantling v1.1` and a `Tier: trivial` line
    in the body.
@@ -176,7 +177,7 @@ scantling/
     personas/
       user.md  adversary.md  operator.md  skeptic.md  domain.md
   audits/
-    AUDIT-LOG.md                     append-only, one entry per push to an audited branch
+    AUDIT-LOG.md                     append-only, one entry per critical push or release
     archive/
       AUDIT-LOG-v0.0.0.md            entries retired at a release, still append-only
   incidents/
@@ -209,7 +210,7 @@ Create each file exactly as shown. Fenced blocks are the file contents.
 # {{PROJECT_NAME}}: Scantling entry point
 
 Read this file at the start of every session. Then read `scantling/STATE.md`
-(capped at 400 words). Then read only the **current** gate file of whatever is
+(about 400 words). Then read only the **current** gate file of whatever is
 in flight, not the whole feature folder: closed gates are history and stay
 closed. Nothing else is loaded by default. Open other files when the work
 needs them.
@@ -231,8 +232,8 @@ needs them.
    | Tier | Means | Costs |
    |---|---|---|
    | `trivial` | No persona sees a difference. One revert undoes it completely, with no data effect. | Nothing but the tier line |
-   | `standard` | A persona notices. No irreversible data, money or auth effect. | Scenario, and Gate 1 if it is a feature |
-   | `critical` | Live data, money, auth, personal data, or anything a revert does not undo. | Scenario, both gates, full council |
+   | `standard` | A persona notices. No irreversible data, money or auth effect. | Scenario; a feature also needs its brief |
+   | `critical` | Live data, money, auth, personal data, or anything a revert does not undo. | Scenario, both gates, full council, audit entry |
 
    The tier is a claim about **blast radius, not diff size**. Dropping a table
    no code reads is `trivial` at any line count. Altering a column live rows
@@ -253,11 +254,12 @@ needs them.
    file the coverage map names (`scantling/scenarios/areas/AREA.md`). Code that
    matches no area must be mapped into `scantling/scenarios/SCENARIOS.md` in the
    same commit. Waive with `SCANTLING_WAIVE_SCENARIOS=1` plus a `Waiver:` line.
-5. **Pushes to audited branches carry an audit entry** in
-   `scantling/audits/AUDIT-LOG.md` and an updated `scantling/STATE.md`. Pushes to
-   protected branches also need `Gate 2: PROCEED` and a `Reality-check:` line.
-   The pre-push hook enforces it. Stop after committing and ask the owner
-   before any push.
+5. **Critical work and release tags carry an audit entry** in
+   `scantling/audits/AUDIT-LOG.md`, with `Gate 2: PROCEED` for a protected
+   branch. Below that the commit messages and the checks are the record.
+   Feature work reaching a protected branch needs a `Reality-check:` line.
+   Pre-push enforces it. **Always** stop after committing and ask the owner
+   before any push, at every tier.
 6. **One system of record.** Anything Scantling covers is written in `scantling/` and
    nowhere else. `scantling/knowledge/SOURCES.md` lists every older tracking file
    and whether it was replaced, kept or deferred. Archived files are never
@@ -274,34 +276,36 @@ needs them.
     `scantling/templates/ACTION-PACK.md`, shown, then carried out. Operational
     asks (push, commit, run the tests) are done as written. `raw:` skips the
     pack for one message, `pack:` forces it.
+11. **A `D-` is for a real choice between options.** Adjusting a decision
+    inside its own spirit (one more colour token) is a `Note: ... (D-0024)`
+    line in the gate file and commit body, not a new record.
 
 ## Feature lifecycle
 
 ```
 idea -> check REJECTED + decisions -> F-xxxx/BRIEF.md -> declare the tier
      -> one evidence pass (EVIDENCE.md: commands and output, no judgement)
-     -> Gate 1 council over EVIDENCE.md   solo at standard, five voices at critical
+     -> critical only: evidence pass, then Gate 1 council, BEFORE any code
      -> decisions logged -> scenarios written first
      -> code, commits tagged [F-xxxx] with a Tier line
-     -> Gate 2 council on the diff (critical only, or a fix on a critical path)
-     -> audit entry, incl. Reality-check -> owner approves -> push
+     -> critical only: Gate 2 council on the diff, then an audit entry
+     -> Reality-check line (protected branch) -> owner approves -> push
      -> +14 days: OUTCOME.md -> feeds REJECTED / decisions / constraints
 ```
 
 Bug fixes (`[fix]`) skip Gate 1. They need a scenario at tier `standard` and
-above, and an audit entry on audited branches. A fix at tier `critical` needs
-Gate 2.
+above. A fix at tier `critical` needs Gate 2 and an audit entry. Any gate or
+review that fails twice goes to the owner, never a third round.
 
 ## Session protocol
 
 - **Start**: read this file, `scantling/STATE.md`, and the current gate file only.
 - **During**: log decisions the moment they are made, not at the end.
 - **End**: rewrite `scantling/STATE.md` (Now, In flight, Next, Blocked, Last
-  session) inside 400 words. It is rewritten, never appended. Add to
-  `BACKLOG.md` anything found but not fixed.
-- **Monthly**: run `sh scantling/tools/ratio.sh`. If commits carrying only process
-  have outnumbered commits carrying code for a month, Scantling has become the
-  project. Cut ceremony and record the cut as a `D-`.
+  session), once per session, not per push, in about 400 words (hard cap
+  800). Add to `BACKLOG.md` anything found but not fixed.
+- **Weekly**: when `ratio.sh` (run by pre-push) says the last 7 days were
+  above 1:1, make one of the cuts it lists and record it as a `D-`.
 
 ## Where things live
 
@@ -340,17 +344,38 @@ docs instead of inlining them.}}
 # upgrade. Scantling makes no network call and never checks for updates: this
 # is here so that "what am I running" has an answer without one, and so an
 # upgrade can tell which migration steps apply. See section 11.
-SCANTLING_VERSION=2.1.0
+SCANTLING_VERSION=2.2.0
 
-# Branches that require Gate 2 PROCEED in the audit entry before push.
+# Branches that reach users. A push here whose range holds critical work
+# needs Gate 2 PROCEED in the audit entry, and feature work at standard or
+# above needs a Reality-check line.
 SCANTLING_PROTECTED_BRANCHES="main"
 
-# Branches that require an audit entry and a STATE.md update before push.
+# Branches the pre-push gate looks at at all.
 SCANTLING_AUDITED_BRANCHES="main develop"
+
+# Lowest declared tier, among the commits being pushed, that needs an entry in
+# scantling/audits/AUDIT-LOG.md. Below it, the commit messages (Tier,
+# Tier-reason, Reality-check) and the checks pre-push runs itself are the
+# record. critical = audit entries for critical work and releases only.
+# trivial = every push, the 2.1 behaviour.
+SCANTLING_AUDIT_MIN_TIER=critical
+
+# Tags matching this (grep -E, on the tag name) are releases. Pushing one needs
+# a last audit entry with a "Release: <tag>" line. Empty = no release gate.
+SCANTLING_RELEASE_TAG_PATTERN='^v[0-9]'
+
+# 1 = every push to an audited branch must also change scantling/STATE.md, the
+# 2.1 behaviour. 0 = STATE.md is rewritten at session close only.
+SCANTLING_STATE_ON_PUSH=0
 
 # Files matching this (grep -E) count as code. Code at tier standard or above
 # ships with a scenario. Matching this sets the tier floor to standard.
 SCANTLING_CODE_PATTERN='^(src|app|lib|components|db|server|packages|api)/'
+
+# Files that are the product, for ratio.sh only: code plus anything else users
+# get, such as content/ on a content site. Unset = SCANTLING_CODE_PATTERN.
+# SCANTLING_PRODUCT_PATTERN='^(src|app|lib|content)/'
 
 # Paths whose tier floor is critical. A commit may still declare a lower tier,
 # but must justify it on the record with a Tier-reason line.
@@ -359,16 +384,23 @@ SCANTLING_CRITICAL_PATTERN='^(app/api|lib/auth|db/|server/auth)'
 # Tier assumed when a commit declares none and touches no code at all.
 SCANTLING_DEFAULT_TIER=trivial
 
+# Lowest tier at which a feature commit needs a Gate 1 PROCEED and an
+# EVIDENCE.md. Below it the brief is enough to commit. critical = Gate 1 is a
+# gate where being wrong is expensive. standard = the 2.1 behaviour, which in
+# practice ran Gate 1 after the code was written, to satisfy the hook.
+SCANTLING_GATE1_MIN_TIER=critical
+
 # 1 = a commit may declare a tier below its path-implied floor, with a
 # Tier-reason line of 20 characters or more. 0 = the floor is hard.
 # Turning this off brings back the 1.0 behaviour: path decides, and trivial
 # changes on critical paths pay the full toll.
 SCANTLING_ALLOW_TIER_DOWNGRADE=1
 
-# Hard cap on scantling/STATE.md in words. The pre-commit hook refuses a bigger
-# file. The cap is the mechanism: STATE.md is rewritten, not grown.
-# 0 = no cap.
+# Soft cap on scantling/STATE.md in words: past it, pre-commit warns. Past the
+# hard cap it refuses. STATE.md is rewritten, not grown; the hard cap is what
+# keeps it from becoming the 600-line handoff Scantling replaced. 0 = off.
 SCANTLING_STATE_MAX_WORDS=400
+SCANTLING_STATE_HARD_MAX_WORDS=800
 
 # Entries allowed in the live AUDIT-LOG.md before pre-push demands an archive
 # into scantling/audits/archive/. Append-only is about integrity, not about one
@@ -381,9 +413,17 @@ SCANTLING_AUDIT_MAX_ENTRIES=20
 SCANTLING_ARCHIVED_PATTERN=''
 
 # Commands run by pre-push on every branch. Empty string = skip.
+# SCANTLING_CHECK_n_PATHS (grep -E) runs that check only when a file it covers
+# is in the push. Empty = always run. Include the check's own inputs (lock
+# file, test config) in the pattern. If pre-push cannot work out the range, it
+# runs everything. SCANTLING_CHECK_ALL=1 git push forces every check; run the
+# full set nightly or in CI (ci/scantling-check.yml) so nothing goes stale.
 SCANTLING_CHECK_1="{{e.g. npx tsc --noEmit}}"
+SCANTLING_CHECK_1_PATHS=''
 SCANTLING_CHECK_2=""
+SCANTLING_CHECK_2_PATHS=''
 SCANTLING_CHECK_3=""
+SCANTLING_CHECK_3_PATHS=''
 
 # Forbid the em dash (U+2014) in added lines and commit messages. 1 = on.
 SCANTLING_FORBID_EMDASH=1
@@ -620,7 +660,7 @@ Compute / API / SMS / storage per use: {{estimate}}. Monthly at 10x current usag
 
 ### 3.12 `scantling/council/COUNCIL.md`
 
-```markdown
+````markdown
 # Council protocol
 
 The council is five voices that challenge a proposal. **Gate 1** asks whether
@@ -640,8 +680,14 @@ The gates a change pays for are set by the tier its commit declares (see
 | Tier | Gate 1 | Gate 2 | Form |
 |---|---|---|---|
 | `trivial` | none | none | The `Tier-reason:` line is the whole record |
-| `standard` | required for features | only on a critical path | Solo: one agent, five voices in sequence |
-| `critical` | required | required | Full: five independent reasoners |
+| `standard` | optional: run it solo when the brief has open questions | only on a critical path | Solo: one agent, five voices in sequence |
+| `critical` | required, before any code | required | Full: five independent reasoners |
+
+`SCANTLING_GATE1_MIN_TIER` sets where the hook starts demanding Gate 1. At
+`critical` (the default from 2.2) the brief is enough to commit standard
+work. A hook can only check at commit time, so demanding Gate 1 there for
+standard work got it run after the code existed, to satisfy the hook. That
+is ceremony, not a gate.
 
 A tier is a claim about blast radius, not line count. Two things follow:
 
@@ -749,10 +795,46 @@ Use `scantling/templates/COUNCIL.md`. The chair line must be exactly one of:
 - `Verdict: REWORK` with the two or three reasons. Return to brief or code.
 - `Verdict: REJECT` with the reason. Add an `R-` entry to REJECTED.md.
 
-The commit-msg hook accepts `[F-xxxx]` commits only when `COUNCIL-1.md`
-contains a `Verdict: PROCEED` line (with or without changes). The pre-push
-hook accepts a push to a protected branch only when the audit entry says
-`Gate 2: PROCEED` (with or without changes).
+The commit-msg hook accepts `[F-xxxx]` commits at the Gate 1 tier only when
+`COUNCIL-1.md` contains a `Verdict: PROCEED` line (with or without changes).
+The pre-push hook accepts critical work on a protected branch only when the
+audit entry says `Gate 2: PROCEED` (with or without changes).
+
+A rerun after REWORK replaces the verdict file; it does not add
+`COUNCIL-1-RETHINK.md` beside it. Git keeps the earlier round. Record the round
+under the date line:
+
+```
+Round: 2 of 2
+```
+
+## Stop rule
+
+A gate, or any review a project adds, that fails twice is not run a third
+time. After the second failed round, write one line under the verdict and
+in `STATE.md` under Blocked, then stop:
+
+```
+Escalated: <what keeps failing, in one sentence>. Options: <fix X> | <cut scope to Y> | <drop it (R-)>
+```
+
+The owner picks. A loop that keeps rerunning reviewers on the same defect
+costs a full panel each round and teaches nothing the second round did not.
+
+## Review seats a project adds
+
+Projects often add seats of their own beyond the council (a code reviewer
+that runs the work, a visual reviewer). Price them the way the council is
+priced:
+
+- A seat that runs the work, or looks at the rendered result, is worth an
+  independent agent. It finds what a player or user would hit.
+- A seat that checks documents against rules (cited IDs, scenario
+  formatting, a decision per token) runs inline as a checklist in the main
+  session, or not at all. Anything a hook already enforces (tag, tier, em
+  dash, append-only) is deleted from every checklist.
+- A secrets or personal-data check belongs in a pre-push scan, not in a
+  reviewer's reading.
 
 ## Reality check rule (at the merge gate, not at Gate 1)
 
@@ -766,7 +848,10 @@ push to a protected branch, which is the moment the feature reaches users.
 That is the only moment at which the answer actually matters, and it gives the
 owner the whole build window to find someone to ask.
 
-The audit entry carries the line, and the pre-push hook requires it:
+The audit entry carries the line when there is one; below the audit tier
+it goes in a commit message in the push. The pre-push hook requires it for
+feature work at `standard` or above. Under two days of work, write
+`Reality-check: N/A: under two days of work`.
 
 ```
 Reality-check: P-PRIYA, asked 2026-09-12: "I never open the app on data, only wifi at home"
@@ -790,7 +875,7 @@ remove the rule. Do not keep waiving it.
 
 Each `PROCEED WITH CHANGES` item gets a checkbox in the verdict file. Gate 2
 begins by confirming every Gate 1 checkbox is ticked with a commit reference.
-```
+````
 
 ### 3.13 `scantling/templates/COUNCIL.md`
 
@@ -800,6 +885,7 @@ begins by confirming every Gate 1 checkbox is ticked with a commit reference.
 Date: {{YYYY-MM-DD}}. Input: {{BRIEF.md | diff range sha..sha}}. Chair: {{agent}}.
 Tier: {{standard | critical}}. Form: {{solo | full (five subagents)}}.
 Evidence: {{EVIDENCE.md at the revision the voices were given}}.
+Round: {{1 | 2}} of 2. A third round is not run: see the stop rule in COUNCIL.md.
 
 ## User
 {{<=150 words. Specific line or step where the persona fails.}}
@@ -994,8 +1080,10 @@ Covers: `{{path}}`
 ```markdown
 # Audit log
 
-Append-only. One entry per push to an audited branch. The pre-push hook
-reads the last entry. Write it as the final commit before pushing, tagged
+Append-only. One entry per push that holds work at or above
+`SCANTLING_AUDIT_MIN_TIER` (critical by default), and one per release tag.
+Smaller pushes are recorded by their commit messages. The pre-push hook reads
+the last entry. Write it as the final commit before pushing, tagged
 `[scantling]`.
 
 Evidence means the command and what it printed, not an adjective.
@@ -1015,6 +1103,7 @@ Branch: {{main | develop}}
 Range: {{remote sha}}..{{local sha}}
 Feature: {{F-0001 | fix | chore}}
 Tier: {{trivial | standard | critical}} {{, downgraded from critical: <the Tier-reason, verbatim>}}
+Release: {{v0.0.0, or delete this line when the push is not a release}}
 Gate 2: {{PROCEED | PROCEED WITH CHANGES | N/A}} ({{link COUNCIL-2.md or "not required at this tier"}})
 Reality-check: {{P-NAME, asked YYYY-MM-DD: "quoted sentence" | waived: reason (AS-xxx) | N/A: under two days}}
 Checks:
@@ -1036,6 +1125,7 @@ Branch:
 Range:
 Feature:
 Tier:
+Release:
 Gate 2:
 Reality-check:
 Checks:
@@ -1161,14 +1251,21 @@ if [ -n "$SCANTLING_ARCHIVED_PATTERN" ] && [ "$SCANTLING_ARCHIVE_STAMP" != "1" ]
   fi
 fi
 
-# 3. STATE.md word cap. The cap is the mechanism that keeps it rewritten.
-if [ "${SCANTLING_STATE_MAX_WORDS:-0}" -gt 0 ] && printf '%s\n' "$STAGED" | grep -q '^scantling/STATE.md$'; then
+# 3. STATE.md word caps. Past the soft cap: a warning, the commit goes
+# through. Past the hard cap: refused. The hard cap is what stops STATE.md
+# turning back into the 600-line handoff Scantling replaced.
+if printf '%s\n' "$STAGED" | grep -q '^scantling/STATE.md$'; then
   WORDS=$(git show :scantling/STATE.md 2>/dev/null | wc -w | tr -d ' ')
-  if [ -n "$WORDS" ] && [ "$WORDS" -gt "$SCANTLING_STATE_MAX_WORDS" ]; then
-    echo "scantling: scantling/STATE.md is $WORDS words, cap is $SCANTLING_STATE_MAX_WORDS." >&2
+  SOFT=${SCANTLING_STATE_MAX_WORDS:-0}
+  HARD=${SCANTLING_STATE_HARD_MAX_WORDS:-$((SOFT * 2))}
+  if [ -n "$WORDS" ] && [ "$HARD" -gt 0 ] && [ "$WORDS" -gt "$HARD" ]; then
+    echo "scantling: scantling/STATE.md is $WORDS words, hard cap is $HARD." >&2
     echo "scantling: STATE.md is rewritten every session, not grown. The surplus is history:" >&2
     echo "scantling: it belongs in the audit log, the feature folder or a D- record." >&2
     exit 1
+  fi
+  if [ -n "$WORDS" ] && [ "$SOFT" -gt 0 ] && [ "$WORDS" -gt "$SOFT" ]; then
+    echo "scantling: note: scantling/STATE.md is $WORDS words, target is $SOFT. Trim it at session close." >&2
   fi
 fi
 
@@ -1244,7 +1341,12 @@ if [ "$(rank "$TIER")" -lt "$(rank "$FLOOR")" ]; then
   fi
 fi
 
-# 4. Features need a brief always, and a Gate 1 verdict at standard and above.
+# 4. Features need a brief always, and a Gate 1 verdict at the Gate 1 tier
+# (SCANTLING_GATE1_MIN_TIER; unset keeps the 2.1 rule, standard). Below it the
+# brief is the record: a gate demanded at commit time for work that is already
+# written is ceremony, not a gate.
+GATE1_RANK=$(rank "${SCANTLING_GATE1_MIN_TIER:-standard}")
+[ "$GATE1_RANK" -lt 0 ] && GATE1_RANK=1
 case "$TAG" in
   \[F-*)
     ID=$(printf '%s' "$TAG" | tr -d '[]')
@@ -1253,10 +1355,10 @@ case "$TAG" in
       echo "scantling: no scantling/features/$ID-*/BRIEF.md. Write the brief first." >&2
       exit 1
     fi
-    if [ "$(rank "$TIER")" -ge 1 ]; then
+    if [ "$(rank "$TIER")" -ge "$GATE1_RANK" ]; then
       if ! grep -qE '^Verdict: PROCEED' "$DIR/COUNCIL-1.md" 2>/dev/null; then
         echo "scantling: $ID is tier $TIER and has no 'Verdict: PROCEED' in COUNCIL-1.md." >&2
-        echo "scantling: run Gate 1 (solo form at standard, full at critical)." >&2
+        echo "scantling: run Gate 1 before the code is written, not after." >&2
         exit 1
       fi
       if [ ! -f "$DIR/EVIDENCE.md" ]; then
@@ -1323,74 +1425,167 @@ exit 0
 `scantling/hooks/pre-push`
 ```sh
 #!/bin/sh
-# Scantling pre-push: audit entry + STATE.md for audited branches, Gate 2 for protected, checks everywhere.
-# stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+# Scantling pre-push. The record a push needs is priced by the highest tier
+# declared among the commits being pushed:
+#   below SCANTLING_AUDIT_MIN_TIER  the commit messages and the checks this hook
+#                                   runs are the record
+#   at or above it                  an AUDIT-LOG.md entry for this branch
+#   critical, on a protected branch Gate 2: PROCEED in that entry
+#   feature work at standard+, on   a Reality-check line, in the entry or in a
+#   a protected branch              commit message in the range
+#   a release tag                   a last entry with "Release: <tag>"
+# Checks run when the push changes their paths (SCANTLING_CHECK_n_PATHS).
+# Unset knobs keep the 2.1 behaviour. CI reuses this file: see
+# ci/scantling-check.yml in the Scantling repository. stdin lines:
+#   <local ref> <local sha> <remote ref> <remote sha>
 ROOT=$(git rev-parse --show-toplevel)
 . "$ROOT/scantling/config.sh"
 REMOTE_NAME=$1
 ZERO=0000000000000000000000000000000000000000
 FAIL=0
+LOG="$ROOT/scantling/audits/AUDIT-LOG.md"
 
 # Advisory only: tell the repo when its config and its hooks disagree about
 # which Scantling this is. There is no network call and nothing to check
 # against upstream; this only catches a half-finished migration in this repo.
-SCANTLING_HOOKS_VERSION=2.1.0
+SCANTLING_HOOKS_VERSION=2.2.0
 if [ -z "$SCANTLING_VERSION" ]; then
   echo "scantling: config.sh sets no SCANTLING_VERSION. This looks like a Keel 1.0" >&2
-  echo "scantling: config running under 2.0 hooks. See section 11 of the bootstrap," >&2
+  echo "scantling: config running under 2.x hooks. See section 11 of the bootstrap," >&2
   echo "scantling: or run tools/migrate-from-keel.sh from the Scantling repository." >&2
 elif [ "$SCANTLING_VERSION" != "$SCANTLING_HOOKS_VERSION" ]; then
   echo "scantling: config says $SCANTLING_VERSION, hooks say $SCANTLING_HOOKS_VERSION." >&2
-  echo "scantling: finish the upgrade, or correct SCANTLING_VERSION if it is stale." >&2
+  echo "scantling: finish the upgrade (bootstrap section 12), or correct SCANTLING_VERSION." >&2
 fi
 
 in_list() { for x in $2; do [ "$1" = "$x" ] && return 0; done; return 1; }
 
+rank() {
+  case "$1" in
+    trivial)  echo 0 ;;
+    standard) echo 1 ;;
+    critical) echo 2 ;;
+    *)        echo -1 ;;
+  esac
+}
+
+AUDIT_RANK=$(rank "${SCANTLING_AUDIT_MIN_TIER:-trivial}")
+[ "$AUDIT_RANK" -lt 0 ] && AUDIT_RANK=0
+
+# The last entry in the live audit log, or nothing.
+last_entry() {
+  [ -f "$LOG" ] || return 0
+  awk '/^## A-/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$LOG"
+}
+
+ALL_CHANGED=""
+RANGE_OK=1
+NL='
+'
+
 while read -r local_ref local_sha remote_ref remote_sha; do
-  [ "$local_sha" = "$ZERO" ] && continue   # deleting a branch
+  [ "$local_sha" = "$ZERO" ] && continue   # deleting a ref
+
+  # Release tags: the audit entry is the release record.
+  case "$remote_ref" in
+    refs/tags/*)
+      tag=${remote_ref#refs/tags/}
+      if [ -n "$SCANTLING_RELEASE_TAG_PATTERN" ] && printf '%s\n' "$tag" | grep -qE "$SCANTLING_RELEASE_TAG_PATTERN"; then
+        if ! last_entry | grep -qF "Release: $tag"; then
+          echo "scantling: '$tag' is a release tag and the last audit entry has no 'Release: $tag' line." >&2
+          echo "scantling: write the release entry (/scantling-audit) before pushing the tag." >&2
+          FAIL=1
+        fi
+      fi
+      continue
+      ;;
+  esac
   branch=${remote_ref#refs/heads/}
 
-  # Files touched by the commits being pushed. For a branch that is new on the
-  # remote, take every local commit not already on any of that remote's refs.
+  # Commits being pushed. For a branch new on the remote, every local commit
+  # not already on one of that remote's refs. If the remote tip is not in
+  # this clone, the range is unknown: say so, and run every check below.
   if [ "$remote_sha" = "$ZERO" ]; then
     range="$local_sha (not yet on $REMOTE_NAME)"
-    CHANGED=$(git log --name-only --pretty=format: "$local_sha" --not --remotes="$REMOTE_NAME" 2>/dev/null)
-  else
+    set -- "$local_sha" --not --remotes="$REMOTE_NAME"
+  elif git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range="$remote_sha..$local_sha"
-    CHANGED=$(git log --name-only --pretty=format: "$range" 2>/dev/null)
+    set -- "$remote_sha..$local_sha"
+  else
+    echo "scantling: $branch: remote tip $remote_sha is not in this clone; fetch first." >&2
+    echo "scantling: the push range is unknown, so every check runs." >&2
+    RANGE_OK=0
+    continue
+  fi
+  CHANGED=$(git log --name-only --pretty=format: "$@" 2>/dev/null)
+  ALL_CHANGED="$ALL_CHANGED$NL$CHANGED"
+
+  in_list "$branch" "$SCANTLING_AUDITED_BRANCHES" || continue
+
+  # Highest declared tier in the range, and whether it holds feature work at
+  # standard or above. Commits with no Tier line touched no code (commit-msg
+  # sees to that) and count as trivial.
+  SUMMARY=$(git log --format='%B%x1e' "$@" 2>/dev/null | awk '
+    BEGIN { RS = "\036"; max = 0; feat = 0 }
+    {
+      t = 0
+      n = split($0, L, "\n")
+      for (i = 1; i <= n; i++) {
+        if (L[i] ~ /^Tier:[ ]*critical/) t = 2
+        else if (L[i] ~ /^Tier:[ ]*standard/ && t < 1) t = 1
+      }
+      if (t > max) max = t
+      if (t >= 1 && $0 ~ /\[F-[0-9][0-9][0-9][0-9]\]/) feat = 1
+    }
+    END { print max, feat }')
+  MAX=${SUMMARY% *}
+  FEAT=${SUMMARY#* }
+  [ -z "$MAX" ] && MAX=0
+  [ -z "$FEAT" ] && FEAT=0
+  PROTECTED=0
+  in_list "$branch" "$SCANTLING_PROTECTED_BRANCHES" && PROTECTED=1
+
+  if [ "${SCANTLING_STATE_ON_PUSH:-1}" = "1" ] && ! printf '%s\n' "$CHANGED" | grep -q '^scantling/STATE.md$'; then
+    echo "scantling: push to '$branch' does not update scantling/STATE.md in $range" >&2; FAIL=1
   fi
 
-  if in_list "$branch" "$SCANTLING_AUDITED_BRANCHES"; then
+  NEED_AUDIT=0
+  [ "$MAX" -ge "$AUDIT_RANK" ] && NEED_AUDIT=1
+
+  if [ "$NEED_AUDIT" = "1" ]; then
+    LAST=$(last_entry)
     if ! printf '%s\n' "$CHANGED" | grep -q '^scantling/audits/AUDIT-LOG.md$'; then
-      echo "scantling: push to '$branch' has no new entry in scantling/audits/AUDIT-LOG.md in $range" >&2; FAIL=1
+      echo "scantling: push to '$branch' holds tier ${SCANTLING_AUDIT_MIN_TIER:-trivial}+ work and no new entry in scantling/audits/AUDIT-LOG.md in $range" >&2; FAIL=1
     fi
-    if ! printf '%s\n' "$CHANGED" | grep -q '^scantling/STATE.md$'; then
-      echo "scantling: push to '$branch' does not update scantling/STATE.md in $range" >&2; FAIL=1
-    fi
-    LAST=$(awk '/^## A-/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$ROOT/scantling/audits/AUDIT-LOG.md")
     if ! printf '%s' "$LAST" | grep -q "^Branch: $branch"; then
       echo "scantling: last audit entry is not for branch '$branch'" >&2; FAIL=1
     fi
-    if in_list "$branch" "$SCANTLING_PROTECTED_BRANCHES"; then
-      if ! printf '%s' "$LAST" | grep -qE '^Gate 2: PROCEED'; then
-        echo "scantling: '$branch' is protected and the last audit entry lacks 'Gate 2: PROCEED'" >&2; FAIL=1
-      fi
-      # The reality check binds here, at the moment the work reaches users,
-      # not at Gate 1 where it only ever produced waivers.
-      if ! printf '%s' "$LAST" | grep -qE '^Reality-check: .{10,}'; then
-        echo "scantling: '$branch' is protected and the last audit entry has no 'Reality-check:' line." >&2
-        echo "scantling: quote the real person who was asked, or write" >&2
-        echo "scantling:   Reality-check: waived: <reason> (AS-xxx)" >&2
-        echo "scantling: a waiver writes an assumption and may not cite an earlier waiver." >&2
-        FAIL=1
-      fi
+    if [ "$PROTECTED" = "1" ] && [ "$MAX" -ge 2 ] && ! printf '%s' "$LAST" | grep -qE '^Gate 2: PROCEED'; then
+      echo "scantling: '$branch' is protected, the range holds critical work, and the last audit entry lacks 'Gate 2: PROCEED'" >&2; FAIL=1
+    fi
+    RC_SOURCE=$LAST
+  else
+    RC_SOURCE=$(git log --format=%B "$@" 2>/dev/null)
+  fi
+
+  # The reality check binds where work reaches users, and only for feature
+  # work a persona would notice.
+  if [ "$PROTECTED" = "1" ] && [ "$FEAT" = "1" ]; then
+    if ! printf '%s\n' "$RC_SOURCE" | grep -qE '^Reality-check: .{10,}'; then
+      echo "scantling: '$branch' is protected and gets feature work at standard or above," >&2
+      echo "scantling: with no 'Reality-check:' line (in the audit entry, or below the audit tier" >&2
+      echo "scantling: in any commit message being pushed). Quote the real person asked, or write" >&2
+      echo "scantling:   Reality-check: waived: <reason> (AS-xxx)" >&2
+      echo "scantling:   Reality-check: N/A: under two days of work" >&2
+      echo "scantling: a waiver writes an assumption and may not cite an earlier waiver." >&2
+      FAIL=1
     fi
   fi
 done
 
 # Append-only is about integrity, not about one file growing forever.
 if [ "${SCANTLING_AUDIT_MAX_ENTRIES:-0}" -gt 0 ]; then
-  ENTRIES=$(grep -c '^## A-' "$ROOT/scantling/audits/AUDIT-LOG.md" 2>/dev/null)
+  ENTRIES=$(grep -c '^## A-' "$LOG" 2>/dev/null)
   [ -z "$ENTRIES" ] && ENTRIES=0
   if [ "$ENTRIES" -gt "$SCANTLING_AUDIT_MAX_ENTRIES" ]; then
     echo "scantling: AUDIT-LOG.md holds $ENTRIES entries, max is $SCANTLING_AUDIT_MAX_ENTRIES." >&2
@@ -1402,8 +1597,21 @@ fi
 
 [ "$FAIL" = "1" ] && exit 1
 
-for c in "$SCANTLING_CHECK_1" "$SCANTLING_CHECK_2" "$SCANTLING_CHECK_3"; do
+# CI runs this hook for the gate alone, on a runner without the toolchain.
+[ "$SCANTLING_GATE_ONLY" = "1" ] && exit 0
+
+# Checks. A check with a _PATHS pattern runs only when the push changes a file
+# it covers; a full run belongs nightly or in CI, not on every push.
+for i in 1 2 3; do
+  eval "c=\${SCANTLING_CHECK_$i}"
+  eval "p=\${SCANTLING_CHECK_${i}_PATHS}"
   [ -z "$c" ] && continue
+  if [ -n "$p" ] && [ "$RANGE_OK" = "1" ] && [ "$SCANTLING_CHECK_ALL" != "1" ]; then
+    if ! printf '%s\n' "$ALL_CHANGED" | grep -qE "$p"; then
+      echo "scantling: skipped (nothing under $p in this push): $c"
+      continue
+    fi
+  fi
   echo "scantling: running: $c"
   if ! sh -c "$c"; then
     echo "scantling: check failed: $c" >&2
@@ -1569,39 +1777,63 @@ this is the number that says when it has stopped being worth its cost.
 
 ```sh
 #!/bin/sh
-# Process commits against code commits. If process has outrun code for a
-# month, Scantling has become the project: cut ceremony and record the cut.
+# Process commits against product commits. If process has outrun product,
+# Scantling has become the project: cut ceremony and record the cut.
 # Usage: sh scantling/tools/ratio.sh ["30 days ago"]
+#
+# Product = SCANTLING_PRODUCT_PATTERN (code plus anything else users get,
+# such as content/), or SCANTLING_CODE_PATTERN when that is unset. Merge
+# commits are not counted: they carry no work of their own, and counting them
+# as process overstated the ratio on every repo that merges branches.
 ROOT=$(git rev-parse --show-toplevel)
 . "$ROOT/scantling/config.sh"
 SINCE=${1:-30 days ago}
+PRODUCT=${SCANTLING_PRODUCT_PATTERN:-$SCANTLING_CODE_PATTERN}
 
-CODE=0
-PROCESS=0
-for sha in $(git log --since="$SINCE" --format=%H); do
-  if git show --name-only --pretty=format: "$sha" | grep -qE "$SCANTLING_CODE_PATTERN"; then
-    CODE=$((CODE + 1))
-  else
-    PROCESS=$((PROCESS + 1))
-  fi
-done
+# count <since>: prints "<product> <process>"
+count() {
+  c=0; p=0
+  for sha in $(git log --no-merges --since="$1" --format=%H); do
+    if git show --name-only --pretty=format: "$sha" | grep -qE "$PRODUCT"; then
+      c=$((c + 1))
+    else
+      p=$((p + 1))
+    fi
+  done
+  echo "$c $p"
+}
 
+set -- $(count "$SINCE")
+CODE=$1; PROCESS=$2
 TOTAL=$((CODE + PROCESS))
 if [ "$TOTAL" -eq 0 ]; then
   echo "scantling: no commits since $SINCE"
   exit 0
 fi
 
-echo "scantling: since $SINCE, $CODE of $TOTAL commits carry code, $PROCESS carry only process."
+echo "scantling: since $SINCE, $CODE of $TOTAL commits carry product, $PROCESS carry only process."
 if [ "$CODE" -eq 0 ]; then
   echo "scantling: ratio is $PROCESS:0. Nothing shipped in this window."
-  exit 0
+else
+  R=$((PROCESS * 10 / CODE))
+  echo "scantling: process:product is $((R / 10)).$((R % 10)):1 (target: at or below 1.0:1)."
 fi
-R=$((PROCESS * 10 / CODE))
-echo "scantling: process:code is $((R / 10)).$((R % 10)):1 (target: at or below 1.0:1)."
-if [ "$R" -gt 10 ]; then
-  echo "scantling: above 1:1. If it stays here for a month, cut ceremony and record a D-."
-  echo "scantling: usual causes: a tier floor set too wide, or two systems of record."
+
+# A month-long window hides a bad week, and a printed number nobody acts on
+# is decoration. When the last 7 days are above 1:1, say where the process
+# went and what the usual cuts are, so the next session can make one.
+set -- $(count "7 days ago")
+WC=$1; WP=$2
+if [ "$WP" -gt "$WC" ] && [ "$WP" -ge 5 ]; then
+  echo "scantling: last 7 days: $WP process commits against $WC product. Cut something this week."
+  echo "scantling: where the process commits went:"
+  for sha in $(git log --no-merges --since="7 days ago" --format=%H); do
+    f=$(git show --name-only --pretty=format: "$sha")
+    printf '%s\n' "$f" | grep -qE "$PRODUCT" || printf '%s\n' "$f"
+  done | grep . | sed -E 's#^(scantling/[^/]+(/[^/]+)?).*#\1#' | sort | uniq -c | sort -rn | head -5 | sed 's/^ */scantling:   /'
+  echo "scantling: usual cuts: raise SCANTLING_AUDIT_MIN_TIER; SCANTLING_STATE_ON_PUSH=0;"
+  echo "scantling: give slow checks a _PATHS pattern; fold small amendments into gate files, not new D- records;"
+  echo "scantling: add non-code product dirs (content/) to SCANTLING_PRODUCT_PATTERN. Record the cut as a D-."
 fi
 exit 0
 ```
@@ -1707,6 +1939,8 @@ Other agents have no such hook and follow rule 10 by reading it.
 #
 # Test without Claude Code:
 #   printf '{"prompt":"change the login design"}' | sh scantling/tools/pack-route.sh
+#   printf '{"prompt":"<task-notification>explore the design</task-notification>"}' | sh scantling/tools/pack-route.sh
+#     (silent: nothing the owner typed)
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 [ -f "$ROOT/scantling/config.sh" ] && . "$ROOT/scantling/config.sh"
 
@@ -1740,6 +1974,33 @@ PROMPT=$(awk '
   }')
 # Collapse whitespace and trim.
 PROMPT=$(printf '%s' "$PROMPT" | tr '\n\t' '  ' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
+
+# Classify only what the owner typed. Harnesses wrap what they add to a
+# prompt in tags: system reminders, browser or IDE instructions, pasted
+# content, a subagent's or background task's report. Words inside those
+# ("explore", "design") are not the owner's ask, so every <tag>...</tag> block
+# is cut before matching, and a lone tag is dropped. A prompt that was only
+# such blocks, such as a task notification, passes untouched.
+PROMPT=$(printf '%s\n' "$PROMPT" | awk '
+  {
+    s = $0; out = ""
+    while (match(s, /<[a-z][a-z0-9_:-]*[^<>]*>/)) {
+      tagtxt = substr(s, RSTART, RLENGTH)
+      name = substr(tagtxt, 2); sub(/[^a-z0-9_:-].*$/, "", name)
+      out = out substr(s, 1, RSTART - 1)
+      rest = substr(s, RSTART + RLENGTH)
+      if (substr(tagtxt, RLENGTH - 1, 1) != "/") {
+        k = index(rest, "</" name ">")
+        if (k == 0) k = index(rest, "</" name " ")
+        if (k > 0) {
+          rest = substr(rest, k)
+          rest = substr(rest, index(rest, ">") + 1)
+        }
+      }
+      s = " " rest
+    }
+    print out s
+  }' | sed -e 's/  */ /g' -e 's/^ //' -e 's/ $//')
 [ -z "$PROMPT" ] && exit 0
 
 emit() {
@@ -2079,11 +2340,13 @@ description: Run the Scantling council on a feature. Argument "1" runs Gate 1 on
 ---
 Read scantling/council/COUNCIL.md fully. Identify the feature (argument or the in-flight item in scantling/STATE.md) and its declared tier from BRIEF.md.
 Tier trivial: say so and stop. There is no council at trivial; the Tier-reason line in the commit is the record.
+Gate 1 belongs before any code for the feature exists. If code is already written, say so in the verdict file instead of presenting the gate as having decided anything.
 Step 1, evidence, once: write EVIDENCE.md in the feature folder from scantling/templates/EVIDENCE.md. Grep decisions, REJECTED, CONSTRAINTS and the code in scope; record each command and its output; quote what the voices will need in full, because they will not be able to open anything else. Count call sites explicitly.
 Step 2, voices: give them EVIDENCE.md, the brief, and the prior verdict. Do NOT give them repository access and do not let them re-read files the evidence pass already covered. Tier standard: solo form, five voices in sequence, one pass. Tier critical: full form, five subagents in parallel, each with only its persona file plus that input. Respect the 150 word cap.
 If a voice raises "Evidence gap:", run those commands once, append the answers to EVIDENCE.md, rerun the voices. At most once per gate.
 Gate 2 first verifies every Gate 1 checkbox is ticked with a commit reference.
-Write the verdict file from scantling/templates/COUNCIL.md including the Tier and Form lines. The Verdict line must be one of the four exact strings. List required changes as checkboxes. List decisions and rejections to record, then record them (/scantling-decide).
+Before running: if the gate's verdict file already records "Round: 2 of 2" with REWORK, do not run again. Apply the stop rule in COUNCIL.md: write the Escalated line under the verdict and under Blocked in STATE.md, show it to the owner, and stop.
+Write the verdict file from scantling/templates/COUNCIL.md including the Tier, Form and Round lines. A rerun replaces the file; never add a second verdict file for the same gate. The Verdict line must be one of the four exact strings. List required changes as checkboxes. List decisions and rejections to record, then record them (/scantling-decide).
 ```
 
 `.claude/skills/scantling-tier/SKILL.md`
@@ -2111,6 +2374,7 @@ Never round the tier up "to be safe". Over-declaring is not free: it is what tea
 name: scantling-decide
 description: Record a decision or a rejection in Scantling. Writes scantling/decisions/D-xxxx-slug.md plus its INDEX.md line, or appends an R- entry to scantling/knowledge/REJECTED.md. Use when a choice was just made, when the user says "let's go with", "we won't do", "decide", or /scantling-decide.
 ---
+First test that it is a decision at all (SCANTLING.md rule 11): name the option turned down. If there is none, or the change applies or adjusts an existing D- inside its own spirit (one more token, a renamed label), do not write a record: give a one-line "Note: <what> (D-xxxx)" for the current gate file and the commit body, and stop.
 Determine whether this is a decision (something chosen) or a rejection (something declined with no replacement). Grep INDEX.md and REJECTED.md for prior entries on the topic; if one exists, the new record must reference it and, for decisions, mark the old one superseded.
 Decision: next free D- number, file from scantling/templates/DECISION.md, all sections filled including "Revisit when" as a concrete trigger. Add the INDEX.md line.
 Rejection: next free R- number appended to REJECTED.md with why and a revisit trigger.
@@ -2134,17 +2398,17 @@ Set Status to untested unless you actually exercised it, in which case record da
 ```markdown
 ---
 name: scantling-audit
-description: Prepare a push the Scantling way. Runs the configured checks, collects real output, updates scantling/STATE.md, appends an A- entry to scantling/audits/AUDIT-LOG.md, commits as [scantling], then stops and asks for push approval. Use for /scantling-audit, "prepare push", "ready to push", "audit this".
+description: Prepare a push the Scantling way. Works out what record the push needs from its highest tier, runs the checks it covers, writes an A- entry in scantling/audits/AUDIT-LOG.md only for critical work or a release, then stops and asks for push approval. Use for /scantling-audit, "prepare push", "ready to push", "audit this", "release".
 ---
 Read scantling/config.sh for the target branch rules. Determine the push range (remote branch tip to HEAD).
-Run SCANTLING_CHECK_1..3 and any build command the project uses. Capture the actual output lines that matter (error counts, bundle sizes).
-Collect the declared Tier of every commit in the range. The entry records the highest one, and quotes any Tier-reason verbatim: a downgrade is exactly what a later reader needs to see.
+Collect the declared Tier of every commit in the range. If the highest is below SCANTLING_AUDIT_MIN_TIER and this is not a release, no audit entry and no extra commit are needed: check that feature work at standard or above bound for a protected branch has a Reality-check line in a commit message (if not, it goes in the next commit body, or amend the tip before pushing), list the commits with their tiers, say which checks pre-push will run for the changed paths, then go straight to the push question below.
+Otherwise write an entry. Run the SCANTLING_CHECK_n that cover the changed paths and any build command the project uses. Capture the actual output lines that matter (error counts, bundle sizes). The entry records the highest tier, and quotes any Tier-reason verbatim: a downgrade is exactly what a later reader needs to see. For a release add "Release: <tag>".
 List scenarios touched in the range and their current Status lines.
 For protected branches confirm COUNCIL-2.md exists with a PROCEED verdict; otherwise say so and stop.
 For protected branches write the Reality-check line. If the feature was estimated over two days, it needs a real person quoted, or an explicit waiver plus a new AS- entry. Check scantling/audits/ for the two previous entries: if both waived, say so out loud, because three in a row means the rule needs changing rather than waiving again. A waiver may never cite an earlier waiver as its reason.
 Run sh scantling/tools/ratio.sh and put the output in the Process ratio line.
 If AUDIT-LOG.md is over SCANTLING_AUDIT_MAX_ENTRIES, move the shipped entries unchanged into scantling/audits/archive/AUDIT-LOG-<version>.md and leave a pointer line, before appending.
-Rewrite scantling/STATE.md inside its word cap. Append the audit entry from scantling/templates/AUDIT.md with the real evidence. Commit with "[scantling] audit A-xxxx for <feature>" and a Tier line.
+Do not rewrite scantling/STATE.md here unless SCANTLING_STATE_ON_PUSH=1; that is session close's job. Append the audit entry from scantling/templates/AUDIT.md with the real evidence. Commit with "[scantling] audit A-xxxx for <feature>" and a Tier line.
 Show the entry. Ask: "Push to <branch>? (yes/no)". Do not push without a yes in this conversation for this push.
 ```
 
@@ -2155,7 +2419,7 @@ name: scantling-session
 description: Open or close a Scantling session. "open" reads SCANTLING.md, STATE.md and the in-flight feature and summarises in ten lines. "close" rewrites STATE.md, files unfinished findings into BACKLOG.md, and lists decisions made this session that are not yet recorded. Use at the start and end of work, or /scantling-session open|close.
 ---
 open: read SCANTLING.md, scantling/STATE.md, and only the CURRENT gate file of the in-flight feature, not the whole folder. Closed gates are history: open one only if the work in front of you turns on what it said. Report in at most ten lines: where we are, what is next, what is blocked, which gate the feature is at and its declared tier. Ask nothing unless STATE.md is stale by more than seven days.
-close: scan the conversation for choices made and not recorded; run /scantling-decide for each or list them for the user. Move any bug or gap found but not fixed into scantling/BACKLOG.md with an ID, date and source. Rewrite scantling/STATE.md completely, inside SCANTLING_STATE_MAX_WORDS; if it does not fit, the surplus is history and belongs in the audit log or the feature folder, not in STATE.md. Do not commit unless asked.
+close: scan the conversation for choices made and not recorded; run /scantling-decide for each or list them for the user. Move any bug or gap found but not fixed into scantling/BACKLOG.md with an ID, date and source. Rewrite scantling/STATE.md completely, once, aiming at SCANTLING_STATE_MAX_WORDS (the hook refuses past SCANTLING_STATE_HARD_MAX_WORDS); if it does not fit, the surplus is history and belongs in the audit log or the feature folder, not in STATE.md. Do not commit unless asked.
 ```
 
 `.claude/skills/scantling-pack/SKILL.md`
@@ -2391,3 +2655,109 @@ everywhere.
 These changes come from one adopter over one session. That is a thin evidence
 base. They should be re-measured after five more features rather than treated
 as settled.
+
+---
+
+## 12. What changed in 2.2.0, and how to upgrade from 2.1
+
+### Why
+
+A small static site (a daily quiz plus reading pages, with a folder of Python
+content tools) installed 2.1.0 on 2026-12-22 and sent a field report after 3
+days and 101 commits. `ratio.sh` reported 3.0:1 process to code on every push.
+The review seats that ran the work found real defects (a double tap that
+submitted an answer, a contrast check that skipped `<style>` blocks, a 26 px
+touch target). The seats that read documents found only documents. Every
+push to `main` paid for an audit entry and a `STATE.md` rewrite, 2 to 4
+commits each, and about 6 minutes of tests for code the push did not touch.
+
+Measured again for this release:
+
+| Measured | Value |
+|---|---|
+| Ratio as reported, 3 days | 3.0:1 |
+| Same window, merges excluded, `content/` counted as product | 47:44, about 1.07:1 |
+| Commits to `decisions/INDEX.md` / `STATE.md` | 16 / 17 |
+| Site check alone (tests, contrast, build) | 74 s, against about 6 to 7 min for every suite |
+| Installs whose `council/COUNCIL.md` was cut off at line 49 | 3 of 5 (a fence bug, fixed here) |
+
+So the gauge overstated the drag about threefold, and the real drag was in the
+records a push and a decision demanded, not in the gates that found bugs.
+
+### Verdicts on the nine proposals
+
+| # | Proposal | Verdict | Why |
+|---|---|---|---|
+| 1 | Path-aware checks | **Accept** | Tests that cannot fail are pure cost. `SCANTLING_CHECK_n_PATHS`; every check still runs when the range is unknown, with `SCANTLING_CHECK_ALL=1`, and nightly in CI. |
+| 2 | Merge RULES and PLAN into one inline seat | **Accept, modified** | The panel is project-local, so the change lands in `COUNCIL.md` as a pricing rule: seats that run the work stay independent agents; seats that read documents run inline or not at all; anything a hook already checks comes off every list; the secrets check moves to a pre-push scan. |
+| 3 | Gate 1 only at critical | **Accept** | The hook can only check at commit time, so at `standard` it got Gate 1 run after the code existed. `SCANTLING_GATE1_MIN_TIER=critical`. Gate 1 stays required before any code at `critical`, which is where the phone-number bug in section 11 was caught. |
+| 4 | Commit messages as the push record; `STATE.md` per session | **Accept, modified** | An audit entry is needed when the range holds work at `SCANTLING_AUDIT_MIN_TIER` (critical) or a release tag. Below that, `Tier`, `Tier-reason` and `Reality-check` lines in commit messages, plus the checks pre-push runs itself, are the record. There is no `Approved:` line: 2.1 never machine-checked approval either, and a line the agent writes before the owner answers proves nothing. The rule to ask the owner before every push is unchanged. `SCANTLING_STATE_ON_PUSH=0`. Also fixed: 2.1 demanded `Gate 2: PROCEED` for every push to a protected branch, even though the lifecycle says Gate 2 is for critical work only. |
+| 5 | Raise or remove the `STATE.md` cap | **Modify** | Warn at 400, refuse at 800. With no ceiling, `STATE.md` grows back into the 600-line handoff that Scantling exists to replace. Once it is rewritten per session rather than per push, the trimming commits go away anyway. |
+| 6 | `D-` records for real choices only | **Accept** | Rule 11: if you cannot name the option you turned down, it is a `Note: ... (D-xxxx)` line, not a record. Existing records stay as they are. |
+| 7 | Action-pack hook on the owner's text only | **Accept** | `pack-route.sh` cuts every `<tag>...</tag>` block (system reminders, browser instructions, pasted content, task notifications) before matching, and stays silent when nothing the owner typed is left. A prompt hook cannot see who wrote the text, only how it is wrapped, so this is the reachable fix. |
+| 8 | Stop rule after 2 failed rounds | **Accept** | The project's panel already said this, and F-0001 still ran 3 rounds: nobody counted. Verdict files now carry `Round: n of 2`; the council skill refuses a third round and writes an `Escalated:` line with the options. A rerun replaces the verdict file instead of adding `COUNCIL-1-RETHINK.md` beside it. |
+| 9 | Make the ratio act | **Accept, modified** | It stays advisory: a gate that blocks process commits would itself be process. The ratio now skips merges, counts `SCANTLING_PRODUCT_PATTERN` (code plus content), and when the last 7 days are above 1:1 it names the five paths taking the process commits and the usual cuts. |
+
+Not weakened: owner approval before any push, the project's own checks,
+the independence of the seats that run the work, the scenario rule, and
+append-only records.
+
+### Upgrading a 2.1 install
+
+Nothing is urgent. The 2.2 hooks read unset knobs as 2.1 behaviour, so
+copying the hooks alone changes nothing except two fixes: Gate 2 is required
+only for critical work, and a `Reality-check:` line only for feature work at
+`standard` or above.
+
+1. **Copy** from `template/`: `scantling/hooks/{commit-msg,pre-commit,pre-push}`,
+   `scantling/tools/{ratio.sh,pack-route.sh}`, `scantling/council/COUNCIL.md`,
+   `scantling/templates/{AUDIT.md,COUNCIL.md}`, and
+   `.claude/skills/scantling-{audit,council,decide,session}/SKILL.md`.
+   If your `COUNCIL.md` is 49 lines long and ends at "it writes one line:",
+   you have the truncated 2.0/2.1 copy and are missing the voices, the
+   verdict strings and the reality check rule. Copy it even if you do nothing
+   else here. If you customised it, merge by hand.
+2. **Config**: add to `scantling/config.sh`, then set `SCANTLING_VERSION=2.2.0`:
+   ```sh
+   SCANTLING_AUDIT_MIN_TIER=critical
+   SCANTLING_RELEASE_TAG_PATTERN='^v[0-9]'
+   SCANTLING_STATE_ON_PUSH=0
+   SCANTLING_GATE1_MIN_TIER=critical
+   SCANTLING_STATE_HARD_MAX_WORDS=800
+   # SCANTLING_PRODUCT_PATTERN='^(src|app|content)/'
+   SCANTLING_CHECK_1_PATHS=''   # one per check; empty = always run
+   ```
+   Each line can be adopted on its own. Leave one out to keep its 2.1 rule.
+3. **`SCANTLING.md`**: replace rules 3 (the tier table), 5 and the session
+   protocol, add rule 11, and replace the lifecycle block, from
+   `template/SCANTLING.md`. Leave your Project specifics alone.
+4. **CI**: replace `.github/workflows/scantling-check.yml` with
+   `ci/scantling-check.yml`. The pull request job now runs the pre-push hook
+   itself (`SCANTLING_GATE_ONLY=1`), so CI cannot drift from the hook; a
+   nightly job runs every check. Add your toolchain setup to that job.
+5. **Record it**: one `D-` naming which knobs you took, in one
+   `[scantling]` commit at tier `trivial`.
+
+**Append-only records are not touched.** Existing audit entries, decisions
+(including amendment records such as a `D-` that only amended another) and
+extra verdict files such as `COUNCIL-1-RETHINK.md` stay as they are. The new
+rules apply from the next record onward. A feature already past Gate 1 at
+`standard` keeps its verdict; nothing is rerun.
+
+**A feature stuck in a review loop** (three or more failed rounds) is
+escalated now: write the `Escalated:` line under its last verdict and in
+`STATE.md` under Blocked, and ask the owner to choose.
+
+**Path patterns must include each check's inputs.** A check that reads files
+outside its own folder needs those paths too. The quiz site's build reads
+brand tokens from the tools folder, so its site check pattern is
+`^(site/|studio/brand/)` rather than `^site/`. When in doubt, grep the check's
+sources for `../` before you write the pattern. A wrong pattern skips a check
+that could have failed; the nightly run catches it within a day.
+
+### What 2.2 does not fix
+
+One project over 3 days is a thin base, like the one behind section 11.
+Re-measure after a month: `sh scantling/tools/ratio.sh "30 days ago"` with
+`SCANTLING_PRODUCT_PATTERN` set. The target is at or below 1.0:1, and under
+2 minutes for a push that changes only one part of the product.

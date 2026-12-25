@@ -1,7 +1,9 @@
 # Audit log
 
-Append-only. One entry per push to an audited branch. The pre-push hook
-reads the last entry. Write it as the final commit before pushing, tagged
+Append-only. One entry per push that holds work at or above
+`SCANTLING_AUDIT_MIN_TIER` (critical by default), and one per release tag.
+Smaller pushes are recorded by their commit messages. The pre-push hook reads
+the last entry. Write it as the final commit before pushing, tagged
 `[scantling]`.
 
 Evidence means the command and what it printed, not an adjective.
@@ -21,6 +23,7 @@ Branch: {{main | develop}}
 Range: {{remote sha}}..{{local sha}}
 Feature: {{F-0001 | fix | chore}}
 Tier: {{trivial | standard | critical}} {{, downgraded from critical: <the Tier-reason, verbatim>}}
+Release: {{v0.0.0, or delete this line when the push is not a release}}
 Gate 2: {{PROCEED | PROCEED WITH CHANGES | N/A}} ({{link COUNCIL-2.md or "not required at this tier"}})
 Reality-check: {{P-NAME, asked YYYY-MM-DD: "quoted sentence" | waived: reason (AS-xxx) | N/A: under two days}}
 Checks:

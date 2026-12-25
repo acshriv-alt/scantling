@@ -108,7 +108,7 @@ What makes this accurate to the real world rather than to the chat:
 
 | Tag | Use | Needs |
 |---|---|---|
-| `[F-0001]` | feature work | brief + Gate 1 PROCEED |
+| `[F-0001]` | feature work | brief; Gate 1 PROCEED at `critical` |
 | `[fix]` | bug fix | scenario |
 | `[hotfix]` | production fix | scenario + incident file within 24 h |
 | `[chore]` | dependencies, tooling, refactor with no behaviour change | scenario or waiver |

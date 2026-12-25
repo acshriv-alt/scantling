@@ -10,7 +10,7 @@ ships software through agents:
 
 | Problem | What it looks like | Scantling's answer |
 |---|---|---|
-| **Context loss** | Every session re-reads a 600-line handoff, or worse, re-derives the state from git | `SCANTLING.md` under 120 lines, `STATE.md` capped at 400 words by a hook, everything else loaded on demand |
+| **Context loss** | Every session re-reads a 600-line handoff, or worse, re-derives the state from git | `SCANTLING.md` under 120 lines, `STATE.md` kept near 400 words by a hook, everything else loaded on demand |
 | **Re-litigated decisions** | The agent proposes the thing you rejected in June. You explain again. Credits burn | `decisions/` and `REJECTED.md` with IDs; rule one is "search before you propose" |
 | **Unchallenged pushes** | Feature looks fine in the demo, fails for the real user at 2 am on a bad phone; nobody can say what was verified before the push | Five-voice council, scenarios with personas, an audit entry per push with real command output, enforced by hooks |
 | **Process that outcosts the work** | The framework charges a table drop with zero call sites what it charges a live migration, so people start routing around it | Every commit declares a risk tier; only `critical` pulls the full council |
@@ -97,7 +97,7 @@ scantling/
   council/                 protocol + five persona files
   scenarios/               PERSONAS.md (real users, real devices)
                            SCENARIOS.md (index + coverage map), AREAS.map, areas/*.md (the scenarios)
-  audits/AUDIT-LOG.md      append-only, one entry per push, with evidence; archive/ per release
+  audits/AUDIT-LOG.md      append-only, one entry per critical push or release, with evidence
   incidents/  runbooks/  templates/
   tools/ratio.sh           process commits against code commits: Scantling's own drag gauge
   hooks/                   commit-msg, pre-commit, pre-push, install.sh
@@ -134,8 +134,8 @@ that touches code names its blast radius:
 | Tier | Means | Costs |
 |---|---|---|
 | `trivial` | No persona sees a difference; one revert undoes it completely | The tier line |
-| `standard` | A persona notices; nothing irreversible | Scenario, and Gate 1 if it is a feature |
-| `critical` | Live data, money, auth, personal data, or a revert would not undo it | Scenario, both gates, full council |
+| `standard` | A persona notices; nothing irreversible | Scenario; a feature needs its brief |
+| `critical` | Live data, money, auth, personal data, or a revert would not undo it | Scenario, both gates, full council, audit entry |
 
 Paths set a floor. Going below it is allowed, and costs one line of evidence:
 
@@ -152,8 +152,8 @@ inference cannot.
 
 ## The council
 
-Five voices challenge every feature twice: once on the idea, once on the
-diff. **User** walks the scenario on the worst realistic device. **Adversary**
+Five voices challenge every critical feature twice: once on the idea, once
+on the diff. **User** walks the scenario on the worst realistic device. **Adversary**
 finds the cheapest abuse. **Operator** prices it at 10x and asks who gets
 paged. **Skeptic** quotes what was already rejected and names the simpler
 alternative. **Domain** checks the law, the standard, and what the incumbent
@@ -170,8 +170,8 @@ surfaced for about 1,200. A voice needing a missing fact writes
 
 Each voice is capped at 150 words. The verdict is one of four exact strings
 that the hooks read: `PROCEED`, `PROCEED WITH CHANGES`, `REWORK`, `REJECT`.
-At tier `standard` one agent plays all five in sequence; at `critical`,
-runtimes with subagents run them in parallel.
+At tier `standard`, when it runs, one agent plays all five in sequence; at `critical`,
+runtimes with subagents run them in parallel. Two failed rounds go to the owner, never a third.
 Guide: [docs/COUNCIL.md](docs/COUNCIL.md).
 
 ---
@@ -180,9 +180,9 @@ Guide: [docs/COUNCIL.md](docs/COUNCIL.md).
 
 | Hook | Blocks |
 |---|---|
-| `commit-msg` | no tag (`[F-0001]` `[fix]` `[hotfix]` `[chore]` `[docs]` `[scantling]`); a code change with no `Tier:` line; a tier below the path floor with no `Tier-reason:`; a feature whose brief is missing, or which at `standard` and above lacks a Gate 1 PROCEED or an `EVIDENCE.md`; code at `standard` and above with no scenario in the area it touches; a waiver without a written reason |
-| `pre-commit` | editing a file frozen in `SCANTLING_ARCHIVED_PATTERN`; `STATE.md` over its word cap; em dash in added lines (optional) |
-| `pre-push` | push to an audited branch without a new audit entry and a `STATE.md` update; push to a protected branch whose last audit entry is not `Gate 2: PROCEED` or has no `Reality-check:` line; `AUDIT-LOG.md` past its archive threshold; any configured check (`tsc`, tests) failing |
+| `commit-msg` | no tag (`[F-0001]` `[fix]` `[hotfix]` `[chore]` `[docs]` `[scantling]`); a code change with no `Tier:` line; a tier below the path floor with no `Tier-reason:`; a feature whose brief is missing, or which at `critical` lacks a Gate 1 PROCEED or an `EVIDENCE.md`; code at `standard` and above with no scenario in the area it touches; a waiver without a written reason |
+| `pre-commit` | editing a file frozen in `SCANTLING_ARCHIVED_PATTERN`; `STATE.md` over its hard word cap (warns past the soft one); em dash in added lines (optional) |
+| `pre-push` | critical work, or a release tag, with no audit entry; critical work on a protected branch without `Gate 2: PROCEED`; feature work reaching a protected branch with no `Reality-check:` line; `AUDIT-LOG.md` past its archive threshold; a configured check failing. Checks with a `_PATHS` pattern run only when the push touches their paths; CI runs all of them nightly |
 
 Verified with 27 cases in Git for Windows sh; the matrix is in
 [docs/HOOKS.md](docs/HOOKS.md). `--no-verify` still exists. Using it is a
@@ -276,6 +276,6 @@ Price ceremony to risk, and make the author state the risk on the record.
 Gather evidence once, judge independently. Give every growing file a
 compaction path. One fact, one home.
 
-MIT licence. Version 2.1.0, released 2026-12-05. Previously named Keel; see
+MIT licence. Version 2.2.0, released 2026-12-25. Previously named Keel; see
 [CHANGELOG.md](CHANGELOG.md) for the rename and the migration path, and
 [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -32,14 +32,21 @@ if [ -n "$SCANTLING_ARCHIVED_PATTERN" ] && [ "$SCANTLING_ARCHIVE_STAMP" != "1" ]
   fi
 fi
 
-# 3. STATE.md word cap. The cap is the mechanism that keeps it rewritten.
-if [ "${SCANTLING_STATE_MAX_WORDS:-0}" -gt 0 ] && printf '%s\n' "$STAGED" | grep -q '^scantling/STATE.md$'; then
+# 3. STATE.md word caps. Past the soft cap: a warning, the commit goes
+# through. Past the hard cap: refused. The hard cap is what stops STATE.md
+# turning back into the 600-line handoff Scantling replaced.
+if printf '%s\n' "$STAGED" | grep -q '^scantling/STATE.md$'; then
   WORDS=$(git show :scantling/STATE.md 2>/dev/null | wc -w | tr -d ' ')
-  if [ -n "$WORDS" ] && [ "$WORDS" -gt "$SCANTLING_STATE_MAX_WORDS" ]; then
-    echo "scantling: scantling/STATE.md is $WORDS words, cap is $SCANTLING_STATE_MAX_WORDS." >&2
+  SOFT=${SCANTLING_STATE_MAX_WORDS:-0}
+  HARD=${SCANTLING_STATE_HARD_MAX_WORDS:-$((SOFT * 2))}
+  if [ -n "$WORDS" ] && [ "$HARD" -gt 0 ] && [ "$WORDS" -gt "$HARD" ]; then
+    echo "scantling: scantling/STATE.md is $WORDS words, hard cap is $HARD." >&2
     echo "scantling: STATE.md is rewritten every session, not grown. The surplus is history:" >&2
     echo "scantling: it belongs in the audit log, the feature folder or a D- record." >&2
     exit 1
+  fi
+  if [ -n "$WORDS" ] && [ "$SOFT" -gt 0 ] && [ "$WORDS" -gt "$SOFT" ]; then
+    echo "scantling: note: scantling/STATE.md is $WORDS words, target is $SOFT. Trim it at session close." >&2
   fi
 fi
 

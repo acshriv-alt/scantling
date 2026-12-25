@@ -3,9 +3,46 @@
 Scantling was called **Keel** through 1.0.0. Releases before 2.0.0 shipped
 under that name.
 
-## Unreleased
+## 2.2.0 (2026-12-25)
 
-**Optional guides for UI work.** New `guides/` folder with three portable
+**Ceremony priced by tier at push time too.** From a field report by a 2.1
+adopter: 3 days, 101 commits, the reviewers that ran the work found real bugs,
+the paperwork found paperwork. Full reasoning, the nine verdicts and the
+upgrade steps are in section 12 of `SCANTLING_BOOTSTRAP.md`.
+
+- **Push record by tier.** An audit entry only when the pushed range holds
+  `SCANTLING_AUDIT_MIN_TIER` work (critical) or a release tag
+  (`SCANTLING_RELEASE_TAG_PATTERN`, needs `Release: <tag>`). Below that, commit
+  messages are the record. `Gate 2: PROCEED` only for critical work;
+  `Reality-check:` only for feature work at standard and above, in the entry
+  or a commit message.
+- **`STATE.md` once per session.** `SCANTLING_STATE_ON_PUSH=0`; the cap warns
+  at `SCANTLING_STATE_MAX_WORDS` and refuses at
+  `SCANTLING_STATE_HARD_MAX_WORDS` (800).
+- **Gate 1 required at critical only** (`SCANTLING_GATE1_MIN_TIER`), and before
+  any code.
+- **Path-aware checks.** `SCANTLING_CHECK_n_PATHS`, `SCANTLING_CHECK_ALL=1`;
+  every check runs when the range is unknown.
+- **CI runs the hook.** `ci/scantling-check.yml` feeds the PR range to
+  `pre-push` with `SCANTLING_GATE_ONLY=1`, and runs every check nightly.
+- **Stop rule.** Two failed rounds go to the owner with an `Escalated:` line; a
+  rerun replaces the verdict file. Pricing for review seats a project adds.
+- **Rule 11.** A `D-` is for a real choice; in-spirit amendments are a `Note:`
+  line.
+- **Action packs** ignore tag-wrapped text the owner did not type (system
+  reminders, browser instructions, pasted content, task notifications).
+- **`ratio.sh`** skips merges, counts `SCANTLING_PRODUCT_PATTERN`, and names
+  the top process paths and the usual cuts when the last 7 days run above 1:1.
+- **Fix: `council/COUNCIL.md` was cut off at line 49** in every install made
+  from `template/` or `install.sh`, because a nested fence ended its
+  bootstrap block early. The voices, verdict strings, reality check rule and
+  change tracking were missing. Installs made from the bootstrap by an agent
+  may have the full file.
+
+Existing installs: the 2.2 hooks read unset knobs as 2.1 behaviour. Follow
+section 12 of the bootstrap to opt in. Recopy `COUNCIL.md` either way.
+
+**Also in 2.2.0: optional guides for UI work.** New `guides/` folder with three portable
 standards: `DESIGN_BIBLE.md` (structure, copy, tokens, affordance,
 components, accessibility, a lessons ledger and a project sheet),
 `COLOUR_BIBLE.md` (deriving, building, testing and governing a brand's
@@ -15,7 +52,7 @@ Scantling project's rebrand and redesign in December 2026. They are not installe
 template changes: a project that builds screens copies them in and adds one
 row to "Where things live" in `SCANTLING.md`. See `guides/README.md`.
 
-Existing installs: nothing to do.
+For the guides, existing installs have nothing to do.
 
 ## 2.1.0 (2026-12-05)
 

@@ -2,8 +2,9 @@
 
 **Is this overkill for a one-person project?**
 It was built for one. The overhead per feature is a brief (under 120 lines),
-two council verdicts (under 150 each), and an audit entry per push (about 12
-lines). The saving is every session that does not start with "let me read
+and at tier `critical` two council verdicts (under 150 words a voice) and an
+audit entry (about 12 lines). Below `critical` a push needs nothing past its
+commit messages and the checks. The saving is every session that does not start with "let me read
 the handoff" and every idea that does not get rebuilt after being rejected.
 
 **Why not just a good CLAUDE.md?**

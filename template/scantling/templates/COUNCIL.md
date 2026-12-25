@@ -3,6 +3,7 @@
 Date: {{YYYY-MM-DD}}. Input: {{BRIEF.md | diff range sha..sha}}. Chair: {{agent}}.
 Tier: {{standard | critical}}. Form: {{solo | full (five subagents)}}.
 Evidence: {{EVIDENCE.md at the revision the voices were given}}.
+Round: {{1 | 2}} of 2. A third round is not run: see the stop rule in COUNCIL.md.
 
 ## User
 {{<=150 words. Specific line or step where the persona fails.}}

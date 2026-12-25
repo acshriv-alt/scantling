@@ -48,8 +48,8 @@ parts credible, by making sure they are only charged where they are worth it.
 | Tier | Means | Costs |
 |---|---|---|
 | `trivial` | No persona sees a difference. One revert undoes it completely, with no data effect. | The tier line, and a `Tier-reason:` if a path implied more |
-| `standard` | A persona notices. Nothing irreversible: no live data destroyed, no money moved, no auth changed. | Scenario in the touched area, and Gate 1 if it is a feature |
-| `critical` | Live data, money, auth, personal data, or anything a plain revert would not undo. | Scenario, both gates, the full five-voice council |
+| `standard` | A persona notices. Nothing irreversible: no live data destroyed, no money moved, no auth changed. | Scenario in the touched area; a feature needs its brief (Gate 1 optional, from 2.2) |
+| `critical` | Live data, money, auth, personal data, or anything a plain revert would not undo. | Scenario, both gates, the full five-voice council, an audit entry |
 
 **The tier is a claim about blast radius, not about diff size.** A 400 line
 deletion of code nothing calls is `trivial`. A one character change to a

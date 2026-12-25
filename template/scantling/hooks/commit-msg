@@ -59,7 +59,12 @@ if [ "$(rank "$TIER")" -lt "$(rank "$FLOOR")" ]; then
   fi
 fi
 
-# 4. Features need a brief always, and a Gate 1 verdict at standard and above.
+# 4. Features need a brief always, and a Gate 1 verdict at the Gate 1 tier
+# (SCANTLING_GATE1_MIN_TIER; unset keeps the 2.1 rule, standard). Below it the
+# brief is the record: a gate demanded at commit time for work that is already
+# written is ceremony, not a gate.
+GATE1_RANK=$(rank "${SCANTLING_GATE1_MIN_TIER:-standard}")
+[ "$GATE1_RANK" -lt 0 ] && GATE1_RANK=1
 case "$TAG" in
   \[F-*)
     ID=$(printf '%s' "$TAG" | tr -d '[]')
@@ -68,10 +73,10 @@ case "$TAG" in
       echo "scantling: no scantling/features/$ID-*/BRIEF.md. Write the brief first." >&2
       exit 1
     fi
-    if [ "$(rank "$TIER")" -ge 1 ]; then
+    if [ "$(rank "$TIER")" -ge "$GATE1_RANK" ]; then
       if ! grep -qE '^Verdict: PROCEED' "$DIR/COUNCIL-1.md" 2>/dev/null; then
         echo "scantling: $ID is tier $TIER and has no 'Verdict: PROCEED' in COUNCIL-1.md." >&2
-        echo "scantling: run Gate 1 (solo form at standard, full at critical)." >&2
+        echo "scantling: run Gate 1 before the code is written, not after." >&2
         exit 1
       fi
       if [ ! -f "$DIR/EVIDENCE.md" ]; then
